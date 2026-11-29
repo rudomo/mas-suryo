@@ -1,49 +1,49 @@
 <script lang="ts">
-    import { Link, page } from '@inertiajs/svelte';
-    import BookOpen from '@lucide/svelte/icons/book-open';
-    import Folder from '@lucide/svelte/icons/folder';
-    import LayoutGrid from '@lucide/svelte/icons/layout-grid';
-    import Menu from '@lucide/svelte/icons/menu';
-    import Search from '@lucide/svelte/icons/search';
-    import AppLogo from '@/components/AppLogo.svelte';
-    import AppLogoIcon from '@/components/AppLogoIcon.svelte';
-    import Breadcrumbs from '@/components/Breadcrumbs.svelte';
+    import { Link, page } from "@inertiajs/svelte";
+    import BookOpen from "@lucide/svelte/icons/book-open";
+    import Folder from "@lucide/svelte/icons/folder";
+    import LayoutGrid from "@lucide/svelte/icons/layout-grid";
+    import Menu from "@lucide/svelte/icons/menu";
+    import Search from "@lucide/svelte/icons/search";
+    import AppLogo from "@/components/AppLogo.svelte";
+    import AppLogoIcon from "@/components/AppLogoIcon.svelte";
+    import Breadcrumbs from "@/components/Breadcrumbs.svelte";
     import {
         Avatar,
         AvatarFallback,
         AvatarImage,
-    } from '@/components/ui/avatar';
-    import { Button } from '@/components/ui/button';
+    } from "@/components/ui/avatar";
+    import { Button } from "@/components/ui/button";
     import {
         DropdownMenu,
         DropdownMenuContent,
         DropdownMenuTrigger,
-    } from '@/components/ui/dropdown-menu';
+    } from "@/components/ui/dropdown-menu";
     import {
         NavigationMenu,
         NavigationMenuItem,
         NavigationMenuList,
         navigationMenuTriggerStyle,
-    } from '@/components/ui/navigation-menu';
+    } from "@/components/ui/navigation-menu";
     import {
         Sheet,
         SheetContent,
         SheetHeader,
         SheetTitle,
         SheetTrigger,
-    } from '@/components/ui/sheet';
+    } from "@/components/ui/sheet";
     import {
         Tooltip,
         TooltipContent,
         TooltipProvider,
         TooltipTrigger,
-    } from '@/components/ui/tooltip';
-    import UserMenuContent from '@/components/UserMenuContent.svelte';
-    import { currentUrlState } from '@/lib/currentUrl.svelte';
-    import { getInitials } from '@/lib/initials';
-    import { toUrl } from '@/lib/utils';
-    import { dashboard } from '@/routes';
-    import type { BreadcrumbItem, NavItem } from '@/types';
+    } from "@/components/ui/tooltip";
+    import UserMenuContent from "@/components/UserMenuContent.svelte";
+    import { currentUrlState } from "@/lib/currentUrl.svelte";
+    import { getInitials } from "@/lib/initials";
+    import { toUrl } from "@/lib/utils";
+    import { dashboard } from "@/routes";
+    import type { BreadcrumbItem, NavItem } from "@/types";
 
     let {
         breadcrumbs = [],
@@ -55,11 +55,11 @@
     const url = currentUrlState();
 
     const activeItemStyles =
-        'text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100';
+        "text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100";
 
     const mainNavItems: NavItem[] = [
         {
-            title: 'Dashboard',
+            title: "Dashboard",
             href: dashboard(),
             icon: LayoutGrid,
         },
@@ -67,13 +67,13 @@
 
     const rightNavItems: NavItem[] = [
         {
-            title: 'Repository',
-            href: 'https://github.com/laravel/svelte-starter-kit',
+            title: "Repository",
+            href: "https://github.com/laravel/svelte-starter-kit",
             icon: Folder,
         },
         {
-            title: 'Documentation',
-            href: 'https://laravel.com/docs/starter-kits#svelte',
+            title: "Documentation",
+            href: "https://laravel.com/docs/starter-kits#svelte",
             icon: BookOpen,
         },
     ];
@@ -92,13 +92,13 @@
                                 size="icon"
                                 class="mr-2 h-9 w-9"
                                 onclick={props.onclick}
-                                aria-expanded={props['aria-expanded']}
+                                aria-expanded={props["aria-expanded"]}
                             >
                                 <Menu class="h-5 w-5" />
                             </Button>
                         {/snippet}
                     </SheetTrigger>
-                    <SheetContent side="left" class="w-[300px] p-6">
+                    <SheetContent side="left" class="w-75 p-6">
                         <SheetTitle class="sr-only">Navigation menu</SheetTitle>
                         <SheetHeader class="flex justify-start text-left">
                             <AppLogoIcon
@@ -236,9 +236,7 @@
                             size="icon"
                             class="relative size-10 w-auto rounded-full p-1 focus-within:ring-2 focus-within:ring-primary"
                         >
-                            <Avatar
-                                class="size-8 overflow-hidden rounded-full"
-                            >
+                            <Avatar class="size-8 overflow-hidden rounded-full">
                                 {#if auth.user?.avatar}
                                     <AvatarImage
                                         src={auth.user.avatar}
@@ -248,7 +246,7 @@
                                 <AvatarFallback
                                     class="rounded-lg bg-neutral-200 font-semibold text-black dark:bg-neutral-700 dark:text-white"
                                 >
-                                    {getInitials(auth.user?.name ?? '')}
+                                    {getInitials(auth.user?.name ?? "")}
                                 </AvatarFallback>
                             </Avatar>
                         </Button>

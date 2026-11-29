@@ -95,7 +95,7 @@
 
 <SidebarGroup class="px-2 py-0">
     <div
-        class="px-3.5 pt-1 pb-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase group-data-[collapsible=icon]:hidden"
+        class="px-3.5 pt-5 pb-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase group-data-[collapsible=icon]:hidden"
     >
         Navigasi
     </div>
@@ -170,7 +170,7 @@
                     </SidebarMenuButton>
                     {#if open}
                         <ul
-                            class="mt-1 ml-[1.375rem] flex flex-col gap-1 border-l border-slate-800 pl-3"
+                            class="mt-1 ml-5.5 flex flex-col gap-1 border-l border-slate-800 pl-3"
                         >
                             {#each entry.items as item (toUrl(item.href))}
                                 <li>
