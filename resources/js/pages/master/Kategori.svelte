@@ -55,7 +55,7 @@
         TableRow,
     } from "@/components/ui/table";
     import { can } from "@/lib/can";
-
+    import Funnel from "@lucide/svelte/icons/funnel";
     type Kategori = {
         id: number;
         nama: string;
@@ -88,7 +88,18 @@
     let sortKey = $state<SortKey>("nama");
     let sortDir = $state<"asc" | "desc">("asc");
     let currentPage = $state(1);
+    let filtersOpen = $state(false);
 
+    const activeFilterCount = $derived(tipeFilter !== "all" ? 1 : 0);
+    const hasActiveFilters = $derived(
+        activeFilterCount > 0 || search.trim() !== "",
+    );
+
+    function resetFilters() {
+        search = "";
+        tipeFilter = "all";
+        currentPage = 1;
+    }
     const filtered = $derived.by(() => {
         const q = search.trim().toLowerCase();
 
@@ -209,7 +220,7 @@
 {#snippet sortLabel(label: string, key: SortKey)}
     <button
         type="button"
-        class="inline-flex items-center gap-1 font-medium"
+        class="inline-flex items-center gap-1 uppercase"
         onclick={() => toggleSort(key)}
     >
         {label}
@@ -243,36 +254,83 @@
         {/if}
     </div>
 
-    <div class="flex flex-wrap gap-2">
-        <div class="relative min-w-52 flex-1 sm:max-w-sm">
-            <Search
-                class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-                type="search"
-                placeholder="Cari nama kategori…"
-                class="pl-8"
-                bind:value={search}
-                oninput={() => (currentPage = 1)}
-            />
+    <div class="rounded-2xl border bg-card p-3.5 shadow-xs sm:p-4">
+        <div class="flex items-center justify-end gap-2.5">
+            <div class="relative max-w-full flex-1 sm:w-96 sm:flex-initial">
+                <Search
+                    class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                    type="search"
+                    placeholder="Cari nama kategori…"
+                    class="h-8 pl-9 text-xs md:text-xs"
+                    bind:value={search}
+                    oninput={() => (currentPage = 1)}
+                />
+            </div>
+
+            <Button
+                type="button"
+                variant="outline"
+                class="shrink-0"
+                aria-expanded={filtersOpen}
+                aria-controls="kategori-filter-drawer"
+                onclick={() => (filtersOpen = !filtersOpen)}
+            >
+                <Funnel class="size-4" />
+                <span class="hidden sm:inline"> Filter </span>
+
+                {#if activeFilterCount > 0}
+                    <span
+                        class="ml-0.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none font-bold text-primary-foreground"
+                    >
+                        {activeFilterCount}
+                    </span>
+                {/if}
+            </Button>
         </div>
-        <Select
-            type="single"
-            bind:value={tipeFilter}
-            onValueChange={() => (currentPage = 1)}
-        >
-            <SelectTrigger class="w-full sm:w-56" aria-label="Filter tipe">
-                {tipeFilter === "all"
-                    ? "Semua tipe"
-                    : (tipeLabel[tipeFilter] ?? "Semua tipe")}
-            </SelectTrigger>
-            <SelectContent>
-                <SelectItem value="all" label="Semua tipe" />
-                {#each tipeOptions as option (option.value)}
-                    <SelectItem value={option.value} label={option.label} />
-                {/each}
-            </SelectContent>
-        </Select>
+
+        {#if filtersOpen}
+            <div
+                id="kategori-filter-drawer"
+                class="mt-3 flex flex-col items-stretch gap-2.5 border-t pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end"
+            >
+                <Select
+                    type="single"
+                    bind:value={tipeFilter}
+                    onValueChange={() => (currentPage = 1)}
+                >
+                    <SelectTrigger
+                        size="sm"
+                        class="w-full text-xs font-semibold data-[size=sm]:h-8 data-[size=sm]:rounded-xl sm:w-56"
+                        aria-label="Filter tipe"
+                    >
+                        {tipeFilter === "all"
+                            ? "Semua tipe kategori"
+                            : (tipeLabel[tipeFilter] ?? "Semua tipe kategori")}
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all" label="Semua tipe kategori" />
+                        {#each tipeOptions as option (option.value)}
+                            <SelectItem
+                                value={option.value}
+                                label={option.label}
+                            />
+                        {/each}
+                    </SelectContent>
+                </Select>
+
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="shrink-0"
+                    disabled={!hasActiveFilters}
+                    onclick={resetFilters}
+                >
+                    Reset
+                </Button>
+            </div>
+        {/if}
     </div>
 
     <!-- Desktop table -->
@@ -341,7 +399,7 @@
                 <div class="min-w-0 flex-1">
                     <p class="truncate text-sm font-semibold">{k.nama}</p>
                     <p class="text-xs text-muted-foreground">
-                        {tipeLabel[k.tipe] ?? k.tipe} · {usedText(k)}
+                        {tipeLabel[k.tipe] ?? k.tipe} · 7 Item
                     </p>
                 </div>
                 {#if hasRowActions}

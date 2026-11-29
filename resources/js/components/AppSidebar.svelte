@@ -1,28 +1,23 @@
 <script lang="ts">
-    import { Link } from '@inertiajs/svelte';
-    import BookOpen from '@lucide/svelte/icons/book-open';
-    import FolderGit2 from '@lucide/svelte/icons/folder-git-2';
-    import LayoutGrid from '@lucide/svelte/icons/layout-grid';
-    import type { Snippet } from 'svelte';
-    import AppLogo from '@/components/AppLogo.svelte';
-    import NavFooter from '@/components/NavFooter.svelte';
-    import NavMain from '@/components/NavMain.svelte';
-    import NavUser from '@/components/NavUser.svelte';
+    import { Link } from "@inertiajs/svelte";
+    import LayoutGrid from "@lucide/svelte/icons/layout-grid";
+    import Tags from "@lucide/svelte/icons/tags";
+    import type { Snippet } from "svelte";
+    import AppLogo from "@/components/AppLogo.svelte";
+    import NavMain from "@/components/NavMain.svelte";
     import {
         Sidebar,
         SidebarContent,
-        SidebarFooter,
         SidebarHeader,
         SidebarMenu,
         SidebarMenuButton,
         SidebarMenuItem,
-    } from '@/components/ui/sidebar';
-    import { toUrl } from '@/lib/utils';
-    import { dashboard } from '@/routes';
-    import type { NavItem } from '@/types';
-    import Tags from '@lucide/svelte/icons/tags';
-    import { can } from '@/lib/can';
-    import { index as kategoriIndex } from '@/routes/master/kategori';
+    } from "@/components/ui/sidebar";
+    import { can } from "@/lib/can";
+    import { toUrl } from "@/lib/utils";
+    import { dashboard } from "@/routes";
+    import { index as kategoriIndex } from "@/routes/master/kategori";
+    import type { NavItem } from "@/types";
 
     let {
         children,
@@ -32,33 +27,20 @@
 
     const mainNavItems: NavItem[] = $derived([
         {
-            title: 'Dashboard',
+            title: "Dashboard",
             href: dashboard(),
             icon: LayoutGrid,
         },
-        ...(can('master.view')
+        ...(can("master.view")
             ? [
-                {
-                    title: 'Kategori Barang',
-                    href: kategoriIndex(),
-                    icon: Tags,
-                },
-            ]
+                  {
+                      title: "Kategori Barang",
+                      href: kategoriIndex(),
+                      icon: Tags,
+                  },
+              ]
             : []),
     ]);
-
-    const footerNavItems: NavItem[] = [
-        {
-            title: 'Repository',
-            href: 'https://github.com/laravel/svelte-starter-kit',
-            icon: FolderGit2,
-        },
-        {
-            title: 'Documentation',
-            href: 'https://laravel.com/docs/starter-kits#svelte',
-            icon: BookOpen,
-        },
-    ];
 </script>
 
 <Sidebar collapsible="icon" variant="inset">
@@ -83,10 +65,5 @@
     <SidebarContent>
         <NavMain items={mainNavItems} />
     </SidebarContent>
-
-    <SidebarFooter>
-        <NavFooter items={footerNavItems} />
-        <NavUser />
-    </SidebarFooter>
 </Sidebar>
 {@render children?.()}
