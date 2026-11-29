@@ -10,6 +10,7 @@ import { index as kategoriIndex } from "@/routes/master/kategori";
 import type { NavEntry } from "@/types";
 import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
 import { index as kondisiIndex } from "@/routes/master/kondisi";
+import { index as perangkatIndex } from "@/routes/gudang/perangkat";
 
 /**
  * Sidebar structure. A group is hidden automatically when none of its items
@@ -22,7 +23,7 @@ export const navigation: NavEntry[] = [
         title: "Gudang",
         icon: Warehouse,
         items: [
-            // { title: "Perangkat", href: ..., permission: "barang.view" },
+            { title: "Perangkat", href: perangkatIndex(), permission: "barang.view" },
             // { title: "Habis Pakai", href: ..., permission: "habis_pakai.view" },
         ],
     },

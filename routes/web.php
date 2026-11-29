@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Master\KategoriBarangController;
 use App\Http\Controllers\Master\KondisiController;
+use App\Http\Controllers\Gudang\PerangkatController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -34,6 +35,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('kondisi/{kondisi}', [KondisiController::class, 'destroy'])
             ->middleware('permission:master.delete')
             ->name('kondisi.destroy');
+    });
+    Route::prefix('gudang')->name('gudang.')->group(function () {
+        Route::get('perangkat', [PerangkatController::class, 'index'])
+            ->middleware('permission:barang.view')
+            ->name('perangkat.index');
+        Route::post('perangkat', [PerangkatController::class, 'store'])
+            ->middleware('permission:barang.create')
+            ->name('perangkat.store');
+        Route::put('perangkat/{barang}', [PerangkatController::class, 'update'])
+            ->middleware('permission:barang.update')
+            ->name('perangkat.update');
+        Route::delete('perangkat/{barang}', [PerangkatController::class, 'destroy'])
+            ->middleware('permission:barang.delete')
+            ->name('perangkat.destroy');
     });
 });
 
