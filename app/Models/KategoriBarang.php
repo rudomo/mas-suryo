@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class KategoriBarang extends Model
 {
-    protected $fillable = ['tipe', 'nama'];
+    protected $fillable = ['tipe', 'nama', 'icon'];
 
     protected function casts(): array
     {

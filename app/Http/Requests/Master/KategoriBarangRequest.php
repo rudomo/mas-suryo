@@ -29,6 +29,7 @@ class KategoriBarangRequest extends FormRequest
     {
         return [
             'tipe' => ['required', Rule::enum(TipeKategori::class)],
+            'icon' => ['nullable', 'string', 'max:30'],
             'nama' => [
                 'required',
                 'string',

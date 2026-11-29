@@ -8,6 +8,8 @@ import Warehouse from "@lucide/svelte/icons/warehouse";
 import { dashboard } from "@/routes";
 import { index as kategoriIndex } from "@/routes/master/kategori";
 import type { NavEntry } from "@/types";
+import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
+import { index as kondisiIndex } from "@/routes/master/kondisi";
 
 /**
  * Sidebar structure. A group is hidden automatically when none of its items
@@ -53,6 +55,7 @@ export const navigation: NavEntry[] = [
         icon: Database,
         items: [
             { title: "Kategori Barang", href: kategoriIndex(), icon: Tags, permission: "master.view" },
+            { title: "Kondisi Barang", href: kondisiIndex(), icon: ClipboardCheck, permission: "master.view" },
             // { title: "Kondisi Barang", href: ..., permission: "master.view" },
             // { title: "Cetak Label", href: ..., permission: "kode.print" },
         ],

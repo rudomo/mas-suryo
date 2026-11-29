@@ -27,6 +27,7 @@ class KategoriBarangController extends Controller
                 'id' => $kategori->id,
                 'nama' => $kategori->nama,
                 'tipe' => $kategori->tipe->value,
+                'icon' => $kategori->icon,
                 'used_count' => $kategori->barangs_count + $kategori->barang_habis_pakais_count,
             ]);
 

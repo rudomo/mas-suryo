@@ -16,11 +16,15 @@
     import ArrowDown from "@lucide/svelte/icons/arrow-down";
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
     import Ellipsis from "@lucide/svelte/icons/ellipsis";
+    import Funnel from "@lucide/svelte/icons/funnel";
+    import Pencil from "@lucide/svelte/icons/pencil";
     import Plus from "@lucide/svelte/icons/plus";
     import Search from "@lucide/svelte/icons/search";
+    import Trash from "@lucide/svelte/icons/trash";
     import KategoriBarangController from "@/actions/App/Http/Controllers/Master/KategoriBarangController";
     import AppHead from "@/components/AppHead.svelte";
     import CategoryIcon from "@/components/CategoryIcon.svelte";
+    import DataPagination from "@/components/DataPagination.svelte";
     import InputError from "@/components/InputError.svelte";
     import { Badge } from "@/components/ui/badge";
     import { Button } from "@/components/ui/button";
@@ -55,15 +59,14 @@
         TableRow,
     } from "@/components/ui/table";
     import { can } from "@/lib/can";
-    import Funnel from "@lucide/svelte/icons/funnel";
-    import Pencil from "@lucide/svelte/icons/pencil";
-    import Trash from "@lucide/svelte/icons/trash";
-    import DataPagination from "@/components/DataPagination.svelte";
+    import { CATEGORY_ICONS, resolveCategoryIcon } from "@/lib/categoryIcons";
+    import { cn } from "@/lib/utils";
 
     type Kategori = {
         id: number;
         nama: string;
         tipe: string;
+        icon: string | null;
         used_count: number;
     };
     type TipeOption = { value: string; label: string };
@@ -157,20 +160,24 @@
     let formOpen = $state(false);
     let editing = $state<Kategori | null>(null);
     let formTipe = $state("");
+    let formIcon = $state("");
 
     // A category that is already used by items must keep its tipe (the server enforces this too).
     const tipeLocked = $derived(editing !== null && editing.used_count > 0);
+    const defaultIcon = $derived(resolveCategoryIcon(null, formTipe));
 
     function openCreate() {
         editing = null;
         formTipe =
             tipeFilter !== "all" ? tipeFilter : (tipeOptions[0]?.value ?? "");
+        formIcon = "";
         formOpen = true;
     }
 
     function openEdit(k: Kategori) {
         editing = k;
         formTipe = k.tipe;
+        formIcon = k.icon ?? "";
         formOpen = true;
     }
 
@@ -364,7 +371,7 @@
                     <TableRow>
                         <TableCell>
                             <div class="flex items-center gap-3">
-                                <CategoryIcon tipe={k.tipe} nama={k.nama} />
+                                <CategoryIcon icon={k.icon} tipe={k.tipe} />
                                 <span class="font-medium">{k.nama}</span>
                             </div>
                         </TableCell>
@@ -402,11 +409,11 @@
             <div
                 class="flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-xs"
             >
-                <CategoryIcon tipe={k.tipe} nama={k.nama} class="flex" />
+                <CategoryIcon icon={k.icon} tipe={k.tipe} class="flex" />
                 <div class="min-w-0 flex-1">
                     <p class="truncate text-sm font-semibold">{k.nama}</p>
                     <p class="text-xs text-muted-foreground">
-                        {tipeLabel[k.tipe] ?? k.tipe} · 7 Item
+                        {tipeLabel[k.tipe] ?? k.tipe} · {usedText(k)}
                     </p>
                 </div>
                 {#if hasRowActions}
@@ -438,7 +445,7 @@
             </DialogTitle>
             <DialogDescription>
                 {editing
-                    ? "Ubah nama atau tipe kategori."
+                    ? "Ubah nama, tipe, atau ikon kategori."
                     : "Buat kategori baru untuk mengelompokkan barang."}
             </DialogDescription>
         </DialogHeader>
@@ -507,6 +514,54 @@
                             placeholder="Contoh: Router"
                         />
                         <InputError message={errors.nama} />
+                    </div>
+
+                    <div class="grid gap-2">
+                        <Label>Ikon</Label>
+                        <div
+                            class="grid max-h-44 grid-cols-6 gap-2 overflow-y-auto p-1"
+                            role="radiogroup"
+                            aria-label="Pilih ikon"
+                        >
+                            <label class="cursor-pointer" title="Default">
+                                <input
+                                    type="radio"
+                                    name="icon"
+                                    value=""
+                                    bind:group={formIcon}
+                                    class="peer sr-only"
+                                />
+                                <span
+                                    class="flex size-10 items-center justify-center rounded-xl border border-dashed bg-muted transition-colors hover:bg-accent peer-checked:border-solid peer-checked:border-primary peer-checked:ring-2 peer-checked:ring-primary/40 peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+                                >
+                                    <defaultIcon.icon
+                                        class={cn("size-4", defaultIcon.color)}
+                                    />
+                                </span>
+                            </label>
+                            {#each Object.entries(CATEGORY_ICONS) as [key, def] (key)}
+                                <label class="cursor-pointer" title={def.label}>
+                                    <input
+                                        type="radio"
+                                        name="icon"
+                                        value={key}
+                                        bind:group={formIcon}
+                                        class="peer sr-only"
+                                    />
+                                    <span
+                                        class="flex size-10 items-center justify-center rounded-xl border bg-muted transition-colors hover:bg-accent peer-checked:border-primary peer-checked:ring-2 peer-checked:ring-primary/40 peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+                                    >
+                                        <def.icon
+                                            class={cn("size-4", def.color)}
+                                        />
+                                    </span>
+                                </label>
+                            {/each}
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Kotak putus-putus memakai ikon bawaan sesuai tipe.
+                        </p>
+                        <InputError message={errors.icon} />
                     </div>
 
                     <DialogFooter>
