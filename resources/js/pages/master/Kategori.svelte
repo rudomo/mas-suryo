@@ -1,10 +1,10 @@
 <script module lang="ts">
-    import { index } from '@/routes/master/kategori';
+    import { index } from "@/routes/master/kategori";
 
     export const layout = {
         breadcrumbs: [
             {
-                title: 'Kategori Barang',
+                title: "Kategori Barang",
                 href: index(),
             },
         ],
@@ -12,18 +12,18 @@
 </script>
 
 <script lang="ts">
-    import { Form } from '@inertiajs/svelte';
-    import ArrowDown from '@lucide/svelte/icons/arrow-down';
-    import ArrowUp from '@lucide/svelte/icons/arrow-up';
-    import Ellipsis from '@lucide/svelte/icons/ellipsis';
-    import Plus from '@lucide/svelte/icons/plus';
-    import Search from '@lucide/svelte/icons/search';
-    import KategoriBarangController from '@/actions/App/Http/Controllers/Master/KategoriBarangController';
-    import AppHead from '@/components/AppHead.svelte';
-    import CategoryIcon from '@/components/CategoryIcon.svelte';
-    import InputError from '@/components/InputError.svelte';
-    import { Badge } from '@/components/ui/badge';
-    import { Button } from '@/components/ui/button';
+    import { Form } from "@inertiajs/svelte";
+    import ArrowDown from "@lucide/svelte/icons/arrow-down";
+    import ArrowUp from "@lucide/svelte/icons/arrow-up";
+    import Ellipsis from "@lucide/svelte/icons/ellipsis";
+    import Plus from "@lucide/svelte/icons/plus";
+    import Search from "@lucide/svelte/icons/search";
+    import KategoriBarangController from "@/actions/App/Http/Controllers/Master/KategoriBarangController";
+    import AppHead from "@/components/AppHead.svelte";
+    import CategoryIcon from "@/components/CategoryIcon.svelte";
+    import InputError from "@/components/InputError.svelte";
+    import { Badge } from "@/components/ui/badge";
+    import { Button } from "@/components/ui/button";
     import {
         Dialog,
         DialogContent,
@@ -31,21 +31,21 @@
         DialogFooter,
         DialogHeader,
         DialogTitle,
-    } from '@/components/ui/dialog';
+    } from "@/components/ui/dialog";
     import {
         DropdownMenu,
         DropdownMenuContent,
         DropdownMenuItem,
         DropdownMenuTrigger,
-    } from '@/components/ui/dropdown-menu';
-    import { Input } from '@/components/ui/input';
-    import { Label } from '@/components/ui/label';
+    } from "@/components/ui/dropdown-menu";
+    import { Input } from "@/components/ui/input";
+    import { Label } from "@/components/ui/label";
     import {
         Select,
         SelectContent,
         SelectItem,
         SelectTrigger,
-    } from '@/components/ui/select';
+    } from "@/components/ui/select";
     import {
         Table,
         TableBody,
@@ -53,8 +53,8 @@
         TableHead,
         TableHeader,
         TableRow,
-    } from '@/components/ui/table';
-    import { can } from '@/lib/can';
+    } from "@/components/ui/table";
+    import { can } from "@/lib/can";
 
     type Kategori = {
         id: number;
@@ -63,7 +63,7 @@
         used_count: number;
     };
     type TipeOption = { value: string; label: string };
-    type SortKey = 'nama' | 'tipe' | 'used_count';
+    type SortKey = "nama" | "tipe" | "used_count";
 
     let {
         kategoris,
@@ -73,9 +73,9 @@
         tipeOptions: TipeOption[];
     } = $props();
 
-    const canCreate = $derived(can('master.create'));
-    const canUpdate = $derived(can('master.update'));
-    const canDelete = $derived(can('master.delete'));
+    const canCreate = $derived(can("master.create"));
+    const canUpdate = $derived(can("master.update"));
+    const canDelete = $derived(can("master.delete"));
     const hasRowActions = $derived(canUpdate || canDelete);
     const tipeLabel: Record<string, string> = $derived(
         Object.fromEntries(tipeOptions.map((o) => [o.value, o.label])),
@@ -83,10 +83,10 @@
 
     /* ---------- list: search, filter, sort, paginate (all in the browser) ---------- */
     const perPage = 10;
-    let search = $state('');
-    let tipeFilter = $state('all');
-    let sortKey = $state<SortKey>('nama');
-    let sortDir = $state<'asc' | 'desc'>('asc');
+    let search = $state("");
+    let tipeFilter = $state("all");
+    let sortKey = $state<SortKey>("nama");
+    let sortDir = $state<"asc" | "desc">("asc");
     let currentPage = $state(1);
 
     const filtered = $derived.by(() => {
@@ -94,29 +94,27 @@
 
         return kategoris.filter(
             (k) =>
-                (tipeFilter === 'all' || k.tipe === tipeFilter) &&
+                (tipeFilter === "all" || k.tipe === tipeFilter) &&
                 (!q || k.nama.toLowerCase().includes(q)),
         );
     });
 
     const sorted = $derived.by(() => {
-        const dir = sortDir === 'asc' ? 1 : -1;
+        const dir = sortDir === "asc" ? 1 : -1;
 
         return [...filtered].sort((a, b) => {
             const av = a[sortKey];
             const bv = b[sortKey];
             const cmp =
-                typeof av === 'number' && typeof bv === 'number'
+                typeof av === "number" && typeof bv === "number"
                     ? av - bv
-                    : String(av).localeCompare(String(bv), 'id');
+                    : String(av).localeCompare(String(bv), "id");
 
             return cmp * dir;
         });
     });
 
-    const pageCount = $derived(
-        Math.max(1, Math.ceil(sorted.length / perPage)),
-    );
+    const pageCount = $derived(Math.max(1, Math.ceil(sorted.length / perPage)));
     const safePage = $derived(Math.min(currentPage, pageCount));
     const paged = $derived(
         sorted.slice((safePage - 1) * perPage, safePage * perPage),
@@ -128,26 +126,26 @@
 
     function toggleSort(key: SortKey) {
         if (sortKey === key) {
-            sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+            sortDir = sortDir === "asc" ? "desc" : "asc";
         } else {
             sortKey = key;
-            sortDir = 'asc';
+            sortDir = "asc";
         }
     }
 
     const usedText = (k: Kategori) =>
-        k.used_count > 0 ? `${k.used_count} item` : 'Belum digunakan';
+        k.used_count > 0 ? `${k.used_count} item` : "Belum digunakan";
 
     const emptyText = $derived(
         kategoris.length === 0
-            ? 'Belum ada kategori.'
-            : 'Tidak ada kategori yang cocok.',
+            ? "Belum ada kategori."
+            : "Tidak ada kategori yang cocok.",
     );
 
     /* ---------- add / edit dialog ---------- */
     let formOpen = $state(false);
     let editing = $state<Kategori | null>(null);
-    let formTipe = $state('');
+    let formTipe = $state("");
 
     // A category that is already used by items must keep its tipe (the server enforces this too).
     const tipeLocked = $derived(editing !== null && editing.used_count > 0);
@@ -155,7 +153,7 @@
     function openCreate() {
         editing = null;
         formTipe =
-            tipeFilter !== 'all' ? tipeFilter : (tipeOptions[0]?.value ?? '');
+            tipeFilter !== "all" ? tipeFilter : (tipeOptions[0]?.value ?? "");
         formOpen = true;
     }
 
@@ -216,7 +214,7 @@
     >
         {label}
         {#if sortKey === key}
-            {#if sortDir === 'asc'}
+            {#if sortDir === "asc"}
                 <ArrowUp class="size-3.5" />
             {:else}
                 <ArrowDown class="size-3.5" />
@@ -264,9 +262,9 @@
             onValueChange={() => (currentPage = 1)}
         >
             <SelectTrigger class="w-full sm:w-56" aria-label="Filter tipe">
-                {tipeFilter === 'all'
-                    ? 'Semua tipe'
-                    : (tipeLabel[tipeFilter] ?? 'Semua tipe')}
+                {tipeFilter === "all"
+                    ? "Semua tipe"
+                    : (tipeLabel[tipeFilter] ?? "Semua tipe")}
             </SelectTrigger>
             <SelectContent>
                 <SelectItem value="all" label="Semua tipe" />
@@ -278,14 +276,16 @@
     </div>
 
     <!-- Desktop table -->
-    <div class="hidden rounded-xl border md:block">
+    <div
+        class="hidden overflow-hidden rounded-2xl border bg-card shadow-xs md:block"
+    >
         <Table>
             <TableHeader>
                 <TableRow>
-                    <TableHead>{@render sortLabel('Nama', 'nama')}</TableHead>
-                    <TableHead>{@render sortLabel('Tipe', 'tipe')}</TableHead>
+                    <TableHead>{@render sortLabel("Nama", "nama")}</TableHead>
+                    <TableHead>{@render sortLabel("Tipe", "tipe")}</TableHead>
                     <TableHead>
-                        {@render sortLabel('Digunakan', 'used_count')}
+                        {@render sortLabel("Digunakan", "used_count")}
                     </TableHead>
                     {#if hasRowActions}
                         <TableHead class="w-16 text-right">
@@ -334,7 +334,9 @@
     <!-- Mobile cards -->
     <div class="space-y-3 md:hidden">
         {#each paged as k (k.id)}
-            <div class="flex items-center gap-3 rounded-xl border p-3">
+            <div
+                class="flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-xs"
+            >
                 <CategoryIcon tipe={k.tipe} nama={k.nama} class="flex" />
                 <div class="min-w-0 flex-1">
                     <p class="truncate text-sm font-semibold">{k.nama}</p>
@@ -348,7 +350,7 @@
             </div>
         {:else}
             <p
-                class="rounded-xl border py-10 text-center text-sm text-muted-foreground"
+                class="rounded-2xl border bg-card py-10 text-center text-sm text-muted-foreground"
             >
                 {emptyText}
             </p>
@@ -392,16 +394,16 @@
     <DialogContent class="sm:max-w-md">
         <DialogHeader>
             <DialogTitle>
-                {editing ? 'Edit Kategori' : 'Tambah Kategori'}
+                {editing ? "Edit Kategori" : "Tambah Kategori"}
             </DialogTitle>
             <DialogDescription>
                 {editing
-                    ? 'Ubah nama atau tipe kategori.'
-                    : 'Buat kategori baru untuk mengelompokkan barang.'}
+                    ? "Ubah nama atau tipe kategori."
+                    : "Buat kategori baru untuk mengelompokkan barang."}
             </DialogDescription>
         </DialogHeader>
 
-        {#key editing?.id ?? 'new'}
+        {#key editing?.id ?? "new"}
             <Form
                 {...editing
                     ? KategoriBarangController.update.form(editing.id)
@@ -438,7 +440,7 @@
                                     id="kategori-tipe"
                                     class="w-full"
                                 >
-                                    {tipeLabel[formTipe] ?? 'Pilih tipe'}
+                                    {tipeLabel[formTipe] ?? "Pilih tipe"}
                                 </SelectTrigger>
                                 <SelectContent>
                                     {#each tipeOptions as option (option.value)}
@@ -458,7 +460,7 @@
                         <Input
                             id="kategori-nama"
                             name="nama"
-                            value={editing?.nama ?? ''}
+                            value={editing?.nama ?? ""}
                             maxlength={100}
                             required
                             autocomplete="off"

@@ -1,7 +1,8 @@
 <script lang="ts">
-    import Breadcrumbs from '@/components/Breadcrumbs.svelte';
-    import { SidebarTrigger } from '@/components/ui/sidebar';
-    import type { BreadcrumbItem } from '@/types';
+    import Breadcrumbs from "@/components/Breadcrumbs.svelte";
+    import ThemeToggle from "@/components/ThemeToggle.svelte";
+    import { SidebarTrigger } from "@/components/ui/sidebar";
+    import type { BreadcrumbItem } from "@/types";
 
     let {
         breadcrumbs = [],
@@ -18,5 +19,9 @@
         {#if breadcrumbs && breadcrumbs.length > 0}
             <Breadcrumbs {breadcrumbs} />
         {/if}
+    </div>
+
+    <div class="ml-auto flex items-center gap-2">
+        <ThemeToggle />
     </div>
 </header>

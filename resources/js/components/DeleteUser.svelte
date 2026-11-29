@@ -1,10 +1,10 @@
 <script lang="ts">
-    import { Form } from '@inertiajs/svelte';
-    import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
-    import Heading from '@/components/Heading.svelte';
-    import InputError from '@/components/InputError.svelte';
-    import PasswordInput from '@/components/PasswordInput.svelte';
-    import { Button } from '@/components/ui/button';
+    import { Form } from "@inertiajs/svelte";
+    import ProfileController from "@/actions/App/Http/Controllers/Settings/ProfileController";
+    import Heading from "@/components/Heading.svelte";
+    import InputError from "@/components/InputError.svelte";
+    import PasswordInput from "@/components/PasswordInput.svelte";
+    import { Button } from "@/components/ui/button";
     import {
         Dialog,
         DialogClose,
@@ -13,8 +13,8 @@
         DialogFooter,
         DialogTitle,
         DialogTrigger,
-    } from '@/components/ui/dialog';
-    import { Label } from '@/components/ui/label';
+    } from "@/components/ui/dialog";
+    import { Label } from "@/components/ui/label";
 </script>
 
 <div class="space-y-6">
@@ -34,9 +34,15 @@
         </div>
         <Dialog>
             <DialogTrigger>
-                <Button variant="destructive" data-test="delete-user-button"
-                    >Delete account</Button
-                >
+                {#snippet child({ props })}
+                    <Button
+                        {...props}
+                        variant="destructive"
+                        data-test="delete-user-button"
+                    >
+                        Delete account
+                    </Button>
+                {/snippet}
             </DialogTrigger>
             <DialogContent>
                 <Form
@@ -72,7 +78,11 @@
 
                         <DialogFooter class="gap-2">
                             <DialogClose>
-                                <Button variant="secondary">Cancel</Button>
+                                {#snippet child({ props })}
+                                    <Button {...props} variant="secondary"
+                                        >Cancel</Button
+                                    >
+                                {/snippet}
                             </DialogClose>
 
                             <Button
