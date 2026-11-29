@@ -13,8 +13,7 @@ class RolesAndPermissionsSeeder extends Seeder
     public const PERMISSIONS = [
         'barang.view', 'barang.create', 'barang.update', 'barang.delete',
 
-        'habis_pakai.view', 'habis_pakai.create', 'habis_pakai.update', 'habis_pakai.delete',
-        'stok.record', 'stok.delete',
+        'habis_pakai.view', 'habis_pakai.create', 'habis_pakai.update', 'habis_pakai.delete', 'stok.record', 'stok.delete',
 
         'distribusi.view', 'distribusi.create', 'distribusi.update', 'distribusi.delete', 'distribusi.print',
 
@@ -25,6 +24,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'kode.print', 'kode.manage_format',
 
         'master.view', 'master.manage',
+
         'riwayat_kondisi.view',
 
         'users.manage', 'roles.manage',

@@ -20,9 +20,12 @@
         user: User;
     } = $props();
 
-    function handleLogout(propsOnClick?: () => void) {
-        return () => {
-            propsOnClick?.();
+    // bits-ui passes its own onclick (closes the menu); run it, then clear cached data.
+    function handleLogout(propsOnClick?: unknown) {
+        return (event: MouseEvent) => {
+            if (typeof propsOnClick === 'function') {
+                propsOnClick(event);
+            }
             router.flushAll();
         };
     }
@@ -35,14 +38,9 @@
 </DropdownMenuLabel>
 <DropdownMenuSeparator />
 <DropdownMenuGroup>
-    <DropdownMenuItem asChild>
-        {#snippet children(props)}
-            <Link
-                class={props.class}
-                href={toUrl(edit())}
-                prefetch
-                onclick={props.onClick}
-            >
+    <DropdownMenuItem>
+        {#snippet child({ props })}
+            <Link {...props} href={toUrl(edit())} prefetch>
                 <Settings class="mr-2 h-4 w-4" />
                 Settings
             </Link>
@@ -50,13 +48,13 @@
     </DropdownMenuItem>
 </DropdownMenuGroup>
 <DropdownMenuSeparator />
-<DropdownMenuItem asChild>
-    {#snippet children(props)}
+<DropdownMenuItem>
+    {#snippet child({ props })}
         <Link
-            class={props.class}
+            {...props}
             href={logout()}
             as="button"
-            onclick={handleLogout(props.onClick)}
+            onclick={handleLogout(props.onclick)}
             data-test="logout-button"
         >
             <LogOut class="mr-2 h-4 w-4" />

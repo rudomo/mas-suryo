@@ -228,41 +228,32 @@
                     </div>
                 </div>
 
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        {#snippet children(props)}
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                class="relative size-10 w-auto rounded-full p-1 focus-within:ring-2 focus-within:ring-primary"
-                                onclick={props.onclick}
-                                aria-expanded={props['aria-expanded']}
-                                data-state={props['data-state']}
+                <DropdownMenuTrigger>
+                    {#snippet child({ props })}
+                        <Button
+                            {...props}
+                            variant="ghost"
+                            size="icon"
+                            class="relative size-10 w-auto rounded-full p-1 focus-within:ring-2 focus-within:ring-primary"
+                        >
+                            <Avatar
+                                class="size-8 overflow-hidden rounded-full"
                             >
-                                <Avatar
-                                    class="size-8 overflow-hidden rounded-full"
+                                {#if auth.user?.avatar}
+                                    <AvatarImage
+                                        src={auth.user.avatar}
+                                        alt={auth.user?.name}
+                                    />
+                                {/if}
+                                <AvatarFallback
+                                    class="rounded-lg bg-neutral-200 font-semibold text-black dark:bg-neutral-700 dark:text-white"
                                 >
-                                    {#if auth.user?.avatar}
-                                        <AvatarImage
-                                            src={auth.user.avatar}
-                                            alt={auth.user?.name}
-                                        />
-                                    {/if}
-                                    <AvatarFallback
-                                        class="rounded-lg bg-neutral-200 font-semibold text-black dark:bg-neutral-700 dark:text-white"
-                                    >
-                                        {getInitials(auth.user?.name ?? '')}
-                                    </AvatarFallback>
-                                </Avatar>
-                            </Button>
-                        {/snippet}
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" class="w-56">
-                        {#if auth.user}
-                            <UserMenuContent user={auth.user} />
-                        {/if}
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                                    {getInitials(auth.user?.name ?? '')}
+                                </AvatarFallback>
+                            </Avatar>
+                        </Button>
+                    {/snippet}
+                </DropdownMenuTrigger>
             </div>
         </div>
     </div>
