@@ -1,0 +1,60 @@
+import Database from "@lucide/svelte/icons/database";
+import History from "@lucide/svelte/icons/history";
+import LayoutGrid from "@lucide/svelte/icons/layout-grid";
+import Landmark from "@lucide/svelte/icons/landmark";
+import Tags from "@lucide/svelte/icons/tags";
+import Truck from "@lucide/svelte/icons/truck";
+import Warehouse from "@lucide/svelte/icons/warehouse";
+import { dashboard } from "@/routes";
+import { index as kategoriIndex } from "@/routes/master/kategori";
+import type { NavEntry } from "@/types";
+
+/**
+ * Sidebar structure. A group is hidden automatically when none of its items
+ * is allowed. Only routes that exist are listed; add each page's item (the
+ * commented lines show the planned item and its permission) when it is built.
+ */
+export const navigation: NavEntry[] = [
+    { title: "Dashboard", href: dashboard(), icon: LayoutGrid },
+    {
+        title: "Gudang",
+        icon: Warehouse,
+        items: [
+            // { title: "Perangkat", href: ..., permission: "barang.view" },
+            // { title: "Habis Pakai", href: ..., permission: "habis_pakai.view" },
+        ],
+    },
+    {
+        title: "Distribusi",
+        icon: Truck,
+        items: [
+            // { title: "Perangkat Terpasang", href: ..., permission: "distribusi.view" },
+            // { title: "BAST", href: ..., permission: "bast.view" },
+        ],
+    },
+    {
+        title: "Perangkat Daerah",
+        icon: Landmark,
+        items: [
+            // { title: "Data Perangkat Daerah", href: ..., permission: "perangkat_daerah.view" },
+            // { title: "Data PIC", href: ..., permission: "pic.view" },
+        ],
+    },
+    {
+        title: "Log",
+        icon: History,
+        items: [
+            // { title: "Log Kondisi Perangkat", href: ..., permission: "riwayat_kondisi.view" },
+            // { title: "Log Habis Pakai", href: ..., permission: "habis_pakai.view" },
+        ],
+    },
+    {
+        title: "Master",
+        icon: Database,
+        items: [
+            { title: "Kategori Barang", href: kategoriIndex(), icon: Tags, permission: "master.view" },
+            // { title: "Kondisi Barang", href: ..., permission: "master.view" },
+            // { title: "Cetak Label", href: ..., permission: "kode.print" },
+        ],
+    },
+];

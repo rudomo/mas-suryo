@@ -15,4 +15,14 @@ export type NavItem = {
     href: NonNullable<LinkComponentBaseProps['href']>;
     icon?: NavIcon;
     isActive?: boolean;
+    /** Spatie permission required to see this item; omitted = always visible. */
+    permission?: string;
 };
+
+export type NavGroup = {
+    title: string;
+    icon?: NavIcon;
+    items: NavItem[];
+};
+
+export type NavEntry = NavItem | NavGroup;

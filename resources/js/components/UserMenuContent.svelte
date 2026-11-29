@@ -62,7 +62,7 @@
                 {...props}
                 href={logout()}
                 as="button"
-                onclick={handleLogout(props.onclick)}
+                onclick={() => handleLogout(props.onclick)}
                 data-test="logout-button"
             >
                 <LogOut />
