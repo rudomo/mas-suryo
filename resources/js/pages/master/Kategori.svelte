@@ -56,6 +56,10 @@
     } from "@/components/ui/table";
     import { can } from "@/lib/can";
     import Funnel from "@lucide/svelte/icons/funnel";
+    import Pencil from "@lucide/svelte/icons/pencil";
+    import Trash from "@lucide/svelte/icons/trash";
+    import DataPagination from "@/components/DataPagination.svelte";
+
     type Kategori = {
         id: number;
         nama: string;
@@ -82,7 +86,7 @@
     );
 
     /* ---------- list: search, filter, sort, paginate (all in the browser) ---------- */
-    const perPage = 10;
+    let perPage = $state(10);
     let search = $state("");
     let tipeFilter = $state("all");
     let sortKey = $state<SortKey>("nama");
@@ -130,10 +134,6 @@
     const paged = $derived(
         sorted.slice((safePage - 1) * perPage, safePage * perPage),
     );
-    const rangeStart = $derived(
-        sorted.length === 0 ? 0 : (safePage - 1) * perPage + 1,
-    );
-    const rangeEnd = $derived(Math.min(safePage * perPage, sorted.length));
 
     function toggleSort(key: SortKey) {
         if (sortKey === key) {
@@ -198,18 +198,24 @@
                 </Button>
             {/snippet}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" class="min-w-44 p-2">
             {#if canUpdate}
-                <DropdownMenuItem onSelect={() => openEdit(k)}>
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    onSelect={() => openEdit(k)}
+                >
+                    <Pencil />
                     Edit
                 </DropdownMenuItem>
             {/if}
             {#if canDelete}
                 <DropdownMenuItem
                     variant="destructive"
+                    class="gap-2.5 rounded-lg px-3 py-2"
                     disabled={k.used_count > 0}
                     onSelect={() => askDelete(k)}
                 >
+                    <Trash />
                     Hapus
                 </DropdownMenuItem>
             {/if}
@@ -272,7 +278,8 @@
             <Button
                 type="button"
                 variant="outline"
-                class="shrink-0"
+                class="shrink-0 max-sm:px-2.5"
+                aria-label="Filter"
                 aria-expanded={filtersOpen}
                 aria-controls="kategori-filter-drawer"
                 onclick={() => (filtersOpen = !filtersOpen)}
@@ -415,36 +422,11 @@
         {/each}
     </div>
 
-    <div
-        class="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
-    >
-        <span>
-            {#if sorted.length > 0}
-                Menampilkan {rangeStart}–{rangeEnd} dari {sorted.length}
-            {:else}
-                Tidak ada data
-            {/if}
-        </span>
-        <div class="flex items-center gap-2">
-            <Button
-                variant="outline"
-                size="sm"
-                disabled={safePage <= 1}
-                onclick={() => (currentPage = safePage - 1)}
-            >
-                Sebelumnya
-            </Button>
-            <span>Halaman {safePage} dari {pageCount}</span>
-            <Button
-                variant="outline"
-                size="sm"
-                disabled={safePage >= pageCount}
-                onclick={() => (currentPage = safePage + 1)}
-            >
-                Berikutnya
-            </Button>
-        </div>
-    </div>
+    <DataPagination
+        total={sorted.length}
+        bind:page={currentPage}
+        bind:perPage
+    />
 </div>
 
 <!-- Add / edit dialog -->
