@@ -23,7 +23,7 @@ class RolesAndPermissionsSeeder extends Seeder
 
         'kode.print', 'kode.manage_format',
 
-        'master.view', 'master.manage',
+        'master.view', 'master.create', 'master.update', 'master.delete',
 
         'riwayat_kondisi.view',
 
@@ -37,7 +37,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'perangkat_daerah.view',
         'pic.view', 'pic.update', 'pic.invite', 'pic.revoke_invite',
         'kode.print',
-        'master.view',
+        'master.view', 'master.create', 'master.update',
         'riwayat_kondisi.view',
     ];
 
@@ -48,6 +48,9 @@ class RolesAndPermissionsSeeder extends Seeder
         foreach (self::PERMISSIONS as $name) {
             Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
         }
+
+        // Replaced by master.create / master.update / master.delete.
+        Permission::where('name', 'master.manage')->delete();
 
         $admin = Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
         $admin->syncPermissions(self::PERMISSIONS);

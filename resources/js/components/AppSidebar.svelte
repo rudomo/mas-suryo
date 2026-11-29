@@ -20,6 +20,9 @@
     import { toUrl } from '@/lib/utils';
     import { dashboard } from '@/routes';
     import type { NavItem } from '@/types';
+    import Tags from '@lucide/svelte/icons/tags';
+    import { can } from '@/lib/can';
+    import { index as kategoriIndex } from '@/routes/master/kategori';
 
     let {
         children,
@@ -27,13 +30,22 @@
         children?: Snippet;
     } = $props();
 
-    const mainNavItems: NavItem[] = [
+    const mainNavItems: NavItem[] = $derived([
         {
             title: 'Dashboard',
             href: dashboard(),
             icon: LayoutGrid,
         },
-    ];
+        ...(can('master.view')
+            ? [
+                {
+                    title: 'Kategori Barang',
+                    href: kategoriIndex(),
+                    icon: Tags,
+                },
+            ]
+            : []),
+    ]);
 
     const footerNavItems: NavItem[] = [
         {

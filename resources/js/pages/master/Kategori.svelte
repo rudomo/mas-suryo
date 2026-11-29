@@ -1,0 +1,531 @@
+<script module lang="ts">
+    import { index } from '@/routes/master/kategori';
+
+    export const layout = {
+        breadcrumbs: [
+            {
+                title: 'Kategori Barang',
+                href: index(),
+            },
+        ],
+    };
+</script>
+
+<script lang="ts">
+    import { Form } from '@inertiajs/svelte';
+    import ArrowDown from '@lucide/svelte/icons/arrow-down';
+    import ArrowUp from '@lucide/svelte/icons/arrow-up';
+    import Ellipsis from '@lucide/svelte/icons/ellipsis';
+    import Plus from '@lucide/svelte/icons/plus';
+    import Search from '@lucide/svelte/icons/search';
+    import KategoriBarangController from '@/actions/App/Http/Controllers/Master/KategoriBarangController';
+    import AppHead from '@/components/AppHead.svelte';
+    import CategoryIcon from '@/components/CategoryIcon.svelte';
+    import InputError from '@/components/InputError.svelte';
+    import { Badge } from '@/components/ui/badge';
+    import { Button } from '@/components/ui/button';
+    import {
+        Dialog,
+        DialogContent,
+        DialogDescription,
+        DialogFooter,
+        DialogHeader,
+        DialogTitle,
+    } from '@/components/ui/dialog';
+    import {
+        DropdownMenu,
+        DropdownMenuContent,
+        DropdownMenuItem,
+        DropdownMenuTrigger,
+    } from '@/components/ui/dropdown-menu';
+    import { Input } from '@/components/ui/input';
+    import { Label } from '@/components/ui/label';
+    import {
+        Select,
+        SelectContent,
+        SelectItem,
+        SelectTrigger,
+    } from '@/components/ui/select';
+    import {
+        Table,
+        TableBody,
+        TableCell,
+        TableHead,
+        TableHeader,
+        TableRow,
+    } from '@/components/ui/table';
+    import { can } from '@/lib/can';
+
+    type Kategori = {
+        id: number;
+        nama: string;
+        tipe: string;
+        used_count: number;
+    };
+    type TipeOption = { value: string; label: string };
+    type SortKey = 'nama' | 'tipe' | 'used_count';
+
+    let {
+        kategoris,
+        tipeOptions,
+    }: {
+        kategoris: Kategori[];
+        tipeOptions: TipeOption[];
+    } = $props();
+
+    const canCreate = $derived(can('master.create'));
+    const canUpdate = $derived(can('master.update'));
+    const canDelete = $derived(can('master.delete'));
+    const hasRowActions = $derived(canUpdate || canDelete);
+    const tipeLabel: Record<string, string> = $derived(
+        Object.fromEntries(tipeOptions.map((o) => [o.value, o.label])),
+    );
+
+    /* ---------- list: search, filter, sort, paginate (all in the browser) ---------- */
+    const perPage = 10;
+    let search = $state('');
+    let tipeFilter = $state('all');
+    let sortKey = $state<SortKey>('nama');
+    let sortDir = $state<'asc' | 'desc'>('asc');
+    let currentPage = $state(1);
+
+    const filtered = $derived.by(() => {
+        const q = search.trim().toLowerCase();
+
+        return kategoris.filter(
+            (k) =>
+                (tipeFilter === 'all' || k.tipe === tipeFilter) &&
+                (!q || k.nama.toLowerCase().includes(q)),
+        );
+    });
+
+    const sorted = $derived.by(() => {
+        const dir = sortDir === 'asc' ? 1 : -1;
+
+        return [...filtered].sort((a, b) => {
+            const av = a[sortKey];
+            const bv = b[sortKey];
+            const cmp =
+                typeof av === 'number' && typeof bv === 'number'
+                    ? av - bv
+                    : String(av).localeCompare(String(bv), 'id');
+
+            return cmp * dir;
+        });
+    });
+
+    const pageCount = $derived(
+        Math.max(1, Math.ceil(sorted.length / perPage)),
+    );
+    const safePage = $derived(Math.min(currentPage, pageCount));
+    const paged = $derived(
+        sorted.slice((safePage - 1) * perPage, safePage * perPage),
+    );
+    const rangeStart = $derived(
+        sorted.length === 0 ? 0 : (safePage - 1) * perPage + 1,
+    );
+    const rangeEnd = $derived(Math.min(safePage * perPage, sorted.length));
+
+    function toggleSort(key: SortKey) {
+        if (sortKey === key) {
+            sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+            sortKey = key;
+            sortDir = 'asc';
+        }
+    }
+
+    const usedText = (k: Kategori) =>
+        k.used_count > 0 ? `${k.used_count} item` : 'Belum digunakan';
+
+    const emptyText = $derived(
+        kategoris.length === 0
+            ? 'Belum ada kategori.'
+            : 'Tidak ada kategori yang cocok.',
+    );
+
+    /* ---------- add / edit dialog ---------- */
+    let formOpen = $state(false);
+    let editing = $state<Kategori | null>(null);
+    let formTipe = $state('');
+
+    // A category that is already used by items must keep its tipe (the server enforces this too).
+    const tipeLocked = $derived(editing !== null && editing.used_count > 0);
+
+    function openCreate() {
+        editing = null;
+        formTipe =
+            tipeFilter !== 'all' ? tipeFilter : (tipeOptions[0]?.value ?? '');
+        formOpen = true;
+    }
+
+    function openEdit(k: Kategori) {
+        editing = k;
+        formTipe = k.tipe;
+        formOpen = true;
+    }
+
+    /* ---------- delete dialog ---------- */
+    let deleteOpen = $state(false);
+    let deleting = $state<Kategori | null>(null);
+
+    function askDelete(k: Kategori) {
+        deleting = k;
+        deleteOpen = true;
+    }
+</script>
+
+{#snippet rowActions(k: Kategori)}
+    <DropdownMenu>
+        <DropdownMenuTrigger>
+            {#snippet child({ props })}
+                <Button
+                    {...props}
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Aksi untuk {k.nama}"
+                >
+                    <Ellipsis />
+                </Button>
+            {/snippet}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+            {#if canUpdate}
+                <DropdownMenuItem onSelect={() => openEdit(k)}>
+                    Edit
+                </DropdownMenuItem>
+            {/if}
+            {#if canDelete}
+                <DropdownMenuItem
+                    variant="destructive"
+                    disabled={k.used_count > 0}
+                    onSelect={() => askDelete(k)}
+                >
+                    Hapus
+                </DropdownMenuItem>
+            {/if}
+        </DropdownMenuContent>
+    </DropdownMenu>
+{/snippet}
+
+{#snippet sortLabel(label: string, key: SortKey)}
+    <button
+        type="button"
+        class="inline-flex items-center gap-1 font-medium"
+        onclick={() => toggleSort(key)}
+    >
+        {label}
+        {#if sortKey === key}
+            {#if sortDir === 'asc'}
+                <ArrowUp class="size-3.5" />
+            {:else}
+                <ArrowDown class="size-3.5" />
+            {/if}
+        {/if}
+    </button>
+{/snippet}
+
+<AppHead title="Kategori Barang" />
+
+<div class="flex flex-1 flex-col gap-4 p-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-semibold tracking-tight">
+                Kategori Barang
+            </h1>
+            <p class="text-sm text-muted-foreground">
+                Kelompok untuk perangkat dan barang habis pakai.
+            </p>
+        </div>
+        {#if canCreate}
+            <Button onclick={openCreate} data-test="add-kategori-button">
+                <Plus />
+                Tambah Kategori
+            </Button>
+        {/if}
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+        <div class="relative min-w-52 flex-1 sm:max-w-sm">
+            <Search
+                class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+                type="search"
+                placeholder="Cari nama kategori…"
+                class="pl-8"
+                bind:value={search}
+                oninput={() => (currentPage = 1)}
+            />
+        </div>
+        <Select
+            type="single"
+            bind:value={tipeFilter}
+            onValueChange={() => (currentPage = 1)}
+        >
+            <SelectTrigger class="w-full sm:w-56" aria-label="Filter tipe">
+                {tipeFilter === 'all'
+                    ? 'Semua tipe'
+                    : (tipeLabel[tipeFilter] ?? 'Semua tipe')}
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="all" label="Semua tipe" />
+                {#each tipeOptions as option (option.value)}
+                    <SelectItem value={option.value} label={option.label} />
+                {/each}
+            </SelectContent>
+        </Select>
+    </div>
+
+    <!-- Desktop table -->
+    <div class="hidden rounded-xl border md:block">
+        <Table>
+            <TableHeader>
+                <TableRow>
+                    <TableHead>{@render sortLabel('Nama', 'nama')}</TableHead>
+                    <TableHead>{@render sortLabel('Tipe', 'tipe')}</TableHead>
+                    <TableHead>
+                        {@render sortLabel('Digunakan', 'used_count')}
+                    </TableHead>
+                    {#if hasRowActions}
+                        <TableHead class="w-16 text-right">
+                            <span class="sr-only">Aksi</span>
+                        </TableHead>
+                    {/if}
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {#each paged as k (k.id)}
+                    <TableRow>
+                        <TableCell>
+                            <div class="flex items-center gap-3">
+                                <CategoryIcon tipe={k.tipe} nama={k.nama} />
+                                <span class="font-medium">{k.nama}</span>
+                            </div>
+                        </TableCell>
+                        <TableCell>
+                            <Badge variant="secondary">
+                                {tipeLabel[k.tipe] ?? k.tipe}
+                            </Badge>
+                        </TableCell>
+                        <TableCell class="text-muted-foreground">
+                            {usedText(k)}
+                        </TableCell>
+                        {#if hasRowActions}
+                            <TableCell class="text-right">
+                                {@render rowActions(k)}
+                            </TableCell>
+                        {/if}
+                    </TableRow>
+                {:else}
+                    <TableRow>
+                        <TableCell
+                            colspan={hasRowActions ? 4 : 3}
+                            class="py-10 text-center text-muted-foreground"
+                        >
+                            {emptyText}
+                        </TableCell>
+                    </TableRow>
+                {/each}
+            </TableBody>
+        </Table>
+    </div>
+
+    <!-- Mobile cards -->
+    <div class="space-y-3 md:hidden">
+        {#each paged as k (k.id)}
+            <div class="flex items-center gap-3 rounded-xl border p-3">
+                <CategoryIcon tipe={k.tipe} nama={k.nama} class="flex" />
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-semibold">{k.nama}</p>
+                    <p class="text-xs text-muted-foreground">
+                        {tipeLabel[k.tipe] ?? k.tipe} · {usedText(k)}
+                    </p>
+                </div>
+                {#if hasRowActions}
+                    {@render rowActions(k)}
+                {/if}
+            </div>
+        {:else}
+            <p
+                class="rounded-xl border py-10 text-center text-sm text-muted-foreground"
+            >
+                {emptyText}
+            </p>
+        {/each}
+    </div>
+
+    <div
+        class="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
+    >
+        <span>
+            {#if sorted.length > 0}
+                Menampilkan {rangeStart}–{rangeEnd} dari {sorted.length}
+            {:else}
+                Tidak ada data
+            {/if}
+        </span>
+        <div class="flex items-center gap-2">
+            <Button
+                variant="outline"
+                size="sm"
+                disabled={safePage <= 1}
+                onclick={() => (currentPage = safePage - 1)}
+            >
+                Sebelumnya
+            </Button>
+            <span>Halaman {safePage} dari {pageCount}</span>
+            <Button
+                variant="outline"
+                size="sm"
+                disabled={safePage >= pageCount}
+                onclick={() => (currentPage = safePage + 1)}
+            >
+                Berikutnya
+            </Button>
+        </div>
+    </div>
+</div>
+
+<!-- Add / edit dialog -->
+<Dialog bind:open={formOpen}>
+    <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+            <DialogTitle>
+                {editing ? 'Edit Kategori' : 'Tambah Kategori'}
+            </DialogTitle>
+            <DialogDescription>
+                {editing
+                    ? 'Ubah nama atau tipe kategori.'
+                    : 'Buat kategori baru untuk mengelompokkan barang.'}
+            </DialogDescription>
+        </DialogHeader>
+
+        {#key editing?.id ?? 'new'}
+            <Form
+                {...editing
+                    ? KategoriBarangController.update.form(editing.id)
+                    : KategoriBarangController.store.form()}
+                class="space-y-4"
+                options={{ preserveScroll: true }}
+                onSuccess={() => (formOpen = false)}
+            >
+                {#snippet children({ errors, processing })}
+                    <div class="grid gap-2">
+                        <Label for="kategori-tipe">Tipe</Label>
+                        {#if tipeLocked && editing}
+                            <Input
+                                id="kategori-tipe"
+                                value={tipeLabel[editing.tipe] ?? editing.tipe}
+                                disabled
+                            />
+                            <input
+                                type="hidden"
+                                name="tipe"
+                                value={editing.tipe}
+                            />
+                            <p class="text-xs text-muted-foreground">
+                                Tipe tidak dapat diubah karena kategori sedang
+                                digunakan.
+                            </p>
+                        {:else}
+                            <Select
+                                type="single"
+                                name="tipe"
+                                bind:value={formTipe}
+                            >
+                                <SelectTrigger
+                                    id="kategori-tipe"
+                                    class="w-full"
+                                >
+                                    {tipeLabel[formTipe] ?? 'Pilih tipe'}
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {#each tipeOptions as option (option.value)}
+                                        <SelectItem
+                                            value={option.value}
+                                            label={option.label}
+                                        />
+                                    {/each}
+                                </SelectContent>
+                            </Select>
+                        {/if}
+                        <InputError message={errors.tipe} />
+                    </div>
+
+                    <div class="grid gap-2">
+                        <Label for="kategori-nama">Nama</Label>
+                        <Input
+                            id="kategori-nama"
+                            name="nama"
+                            value={editing?.nama ?? ''}
+                            maxlength={100}
+                            required
+                            autocomplete="off"
+                            placeholder="Contoh: Router"
+                        />
+                        <InputError message={errors.nama} />
+                    </div>
+
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onclick={() => (formOpen = false)}
+                        >
+                            Batal
+                        </Button>
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            data-test="save-kategori-button"
+                        >
+                            Simpan
+                        </Button>
+                    </DialogFooter>
+                {/snippet}
+            </Form>
+        {/key}
+    </DialogContent>
+</Dialog>
+
+<!-- Delete confirmation -->
+<Dialog bind:open={deleteOpen}>
+    <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+            <DialogTitle>Hapus kategori?</DialogTitle>
+            <DialogDescription>
+                Kategori “{deleting?.nama}” akan dihapus. Tindakan ini tidak
+                dapat dibatalkan.
+            </DialogDescription>
+        </DialogHeader>
+
+        {#if deleting}
+            <Form
+                {...KategoriBarangController.destroy.form(deleting.id)}
+                options={{ preserveScroll: true }}
+                onSuccess={() => (deleteOpen = false)}
+            >
+                {#snippet children({ processing })}
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onclick={() => (deleteOpen = false)}
+                        >
+                            Batal
+                        </Button>
+                        <Button
+                            type="submit"
+                            variant="destructive"
+                            disabled={processing}
+                            data-test="confirm-delete-kategori-button"
+                        >
+                            Hapus
+                        </Button>
+                    </DialogFooter>
+                {/snippet}
+            </Form>
+        {/if}
+    </DialogContent>
+</Dialog>

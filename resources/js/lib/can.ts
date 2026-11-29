@@ -1,10 +1,9 @@
 import { page } from '@inertiajs/svelte';
-import { derived } from 'svelte/store';
 
-type AuthProps = { auth?: { can?: Record<string, boolean> } };
-
-export const can = derived(
-    page,
-    ($page) => (permission: string): boolean =>
-        (($page.props as AuthProps).auth?.can ?? {})[permission] ?? false,
-);
+/**
+ * Whether the signed-in user has the given permission (admin has all of them).
+ * Reactive when called inside a template or $derived.
+ */
+export function can(permission: string): boolean {
+    return Boolean(page.props.auth.can[permission]);
+}
