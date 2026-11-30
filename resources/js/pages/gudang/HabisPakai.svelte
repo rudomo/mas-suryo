@@ -884,9 +884,10 @@
         </DialogHeader>
 
         {#if stokTarget}
-            {#key `${stokTarget.id}-${stokMode}`}
+            {@const target = stokTarget}
+            {#key `${target.id}-${stokMode}`}
                 <Form
-                    {...HabisPakaiController.mutasi.form(stokTarget.id)}
+                    {...HabisPakaiController.mutasi.form(target.id)}
                     class="space-y-4"
                     options={{ preserveScroll: true }}
                     onSuccess={() => (stokOpen = false)}
@@ -898,14 +899,14 @@
                             <Label for="stok-nama">Nama Barang</Label>
                             <Input
                                 id="stok-nama"
-                                value={stokTarget.nama}
+                                value={target.nama}
                                 readonly
                             />
                             <p class="text-xs text-muted-foreground">
                                 Stok saat ini:
                                 <span class="font-mono font-semibold">
-                                    {fmt(stokTarget.jumlah)}
-                                    {stokTarget.satuan}
+                                    {fmt(target.jumlah)}
+                                    {target.satuan}
                                 </span>
                             </p>
                             <InputError message={errors.tipe} />
@@ -925,7 +926,7 @@
                                         ? undefined
                                         : 0.01}
                                     max={stokMode === "keluar"
-                                        ? stokTarget.jumlah
+                                        ? target.jumlah
                                         : undefined}
                                     required
                                     placeholder="0"
@@ -935,7 +936,7 @@
                                 <span
                                     class="shrink-0 text-sm text-muted-foreground"
                                 >
-                                    {stokTarget.satuan}
+                                    {target.satuan}
                                 </span>
                             </div>
                             {#if stokMode === "koreksi"}
@@ -953,7 +954,7 @@
                                     Stok setelah ini:
                                     <span class="font-mono font-semibold">
                                         {fmt(stokSesudah)}
-                                        {stokTarget.satuan}
+                                        {target.satuan}
                                     </span>
                                 </p>
                             {/if}

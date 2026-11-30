@@ -11,11 +11,12 @@ use Illuminate\Support\Facades\DB;
  * Pola kode yang bisa diubah. Mengubah pola hanya berpengaruh ke kode berikutnya;
  * kode yang sudah dicetak tetap tersimpan apa adanya di tabel kodes.
  *
- * Token pola:
- *   {SEQ}    nomor urut tanpa nol di depan      7    -> 7
- *   {SEQ:n}  nomor urut, nol di depan sampai n digit (n = 1..12)   {SEQ:3} -> 007
- *   {YYYY}   tahun 4 digit   {YY} tahun 2 digit   {MM} bulan 2 digit
- * Teks lain boleh: huruf, angka, titik, garis miring, strip, garis bawah.
+ * Pola terdiri dari token saja; titik (.) disisipkan otomatis di antara token:
+ *   {t:teks}  teks tetap (huruf, angka, titik, garis miring, strip, garis bawah)
+ *   {n}       nomor urut tanpa nol di depan            7 -> 7
+ *   {n:5}     nomor urut, nol di depan sampai 5 digit (1..12)   7 -> 00007
+ *   {Y}       tahun 4 digit saat kode diterbitkan
+ * Contoh: {t:405.18}{n:5}{Y} -> 405.18.00001.2026
  */
 class KodeFormat extends Model
 {
@@ -92,20 +93,17 @@ class KodeFormat extends Model
     {
         $tanggal ??= new \DateTimeImmutable();
 
-        return (string) preg_replace_callback(
-            '/\{(SEQ(?::(\d{1,2}))?|YYYY|YY|MM)\}/',
-            function (array $m) use ($nomor, $tanggal): string {
-                return match (true) {
-                    str_starts_with($m[1], 'SEQ') => isset($m[2])
-                        ? str_pad((string) $nomor, (int) $m[2], '0', STR_PAD_LEFT)
-                        : (string) $nomor,
-                    $m[1] === 'YYYY' => $tanggal->format('Y'),
-                    $m[1] === 'YY' => $tanggal->format('y'),
-                    default => $tanggal->format('m'),
-                };
-            },
-            $pola,
-        );
+        preg_match_all('/\{([^{}]+)\}/', $pola, $cocok);
+
+        $bagian = array_map(fn (string $isi): string => match (true) {
+            $isi === 'Y' => $tanggal->format('Y'),
+            $isi === 'n' => (string) $nomor,
+            str_starts_with($isi, 'n:') => str_pad((string) $nomor, (int) substr($isi, 2), '0', STR_PAD_LEFT),
+            str_starts_with($isi, 't:') => substr($isi, 2),
+            default => '',
+        }, $cocok[1]);
+
+        return implode('.', $bagian);
     }
 
     /**
@@ -116,31 +114,39 @@ class KodeFormat extends Model
      */
     public static function polaErrors(string $pola): array
     {
-        $errors = [];
-        $token = '/\{(?:SEQ(?::(\d{1,2}))?|YYYY|YY|MM)\}/';
-
-        $jumlahSeq = preg_match_all('/\{SEQ(?::\d{1,2})?\}/', $pola, $seq);
-        if ($jumlahSeq !== 1) {
-            $errors[] = 'Pola harus memuat tepat satu token {SEQ} atau {SEQ:n}.';
+        if (! preg_match('/^(?:\{[^{}]+\})+$/', $pola)) {
+            return ['Pola hanya boleh berisi token, misalnya {t:405.18}{n:5}{Y}.'];
         }
 
-        foreach ($seq[0] as $s) {
-            if (preg_match('/:(\d+)/', $s, $n) && ((int) $n[1] < 1 || (int) $n[1] > 12)) {
-                $errors[] = 'Lebar {SEQ:n} harus antara 1 dan 12 digit.';
+        preg_match_all('/\{([^{}]+)\}/', $pola, $cocok);
+
+        $errors = [];
+        $jumlahNomor = 0;
+
+        foreach ($cocok[1] as $isi) {
+            if (preg_match('/^n(?::(\d{1,2}))?$/', $isi, $n)) {
+                $jumlahNomor++;
+
+                if (isset($n[1]) && ((int) $n[1] < 1 || (int) $n[1] > 12)) {
+                    $errors[] = 'Lebar {n:angka} harus antara 1 dan 12 digit.';
+                }
+            } elseif (preg_match('/^t:(.+)$/', $isi, $t)) {
+                if (! preg_match('/^[A-Za-z0-9._\/-]+$/', $t[1])) {
+                    $errors[] = 'Teks tetap {t:...} hanya boleh berisi huruf, angka, titik, garis miring, strip, dan garis bawah.';
+                }
+            } elseif ($isi !== 'Y') {
+                $errors[] = 'Token tidak dikenal. Gunakan {t:teks}, {n}, {n:5}, atau {Y}.';
             }
         }
 
-        $sisa = preg_replace($token, '', $pola);
-        if (preg_match('/[{}]/', $sisa)) {
-            $errors[] = 'Token tidak dikenal. Gunakan {SEQ}, {SEQ:n}, {YYYY}, {YY}, atau {MM}.';
-        } elseif (! preg_match('/^[A-Za-z0-9._\/-]*$/', $sisa)) {
-            $errors[] = 'Teks tetap hanya boleh berisi huruf, angka, titik, garis miring, strip, dan garis bawah.';
+        if ($jumlahNomor !== 1) {
+            $errors[] = 'Pola harus memuat tepat satu token nomor urut {n} atau {n:5}.';
         }
 
         if ($errors === [] && strlen(static::renderPola($pola, 4294967295)) > self::MAX_PANJANG) {
             $errors[] = 'Kode terlalu panjang (maksimum '.self::MAX_PANJANG.' karakter).';
         }
 
-        return $errors;
+        return array_values(array_unique($errors));
     }
 }

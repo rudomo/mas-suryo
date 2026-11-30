@@ -6,6 +6,7 @@ use App\Http\Controllers\Log\StokMutasiController;
 use App\Http\Controllers\Master\KategoriBarangController;
 use App\Http\Controllers\Master\KondisiController;
 use App\Http\Controllers\PerangkatDaerah\PerangkatDaerahController;
+use App\Http\Controllers\Master\PrintLabelController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -38,6 +39,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('kondisi/{kondisi}', [KondisiController::class, 'destroy'])
             ->middleware('permission:master.delete')
             ->name('kondisi.destroy');
+        Route::get('print-label', [PrintLabelController::class, 'index'])
+            ->middleware('permission:kode.print')
+            ->name('print_label.index');
+        Route::post('print-label', [PrintLabelController::class, 'store'])
+            ->middleware('permission:kode.print')
+            ->name('print_label.store');
+        Route::get('print-label/lembar', [PrintLabelController::class, 'sheet'])
+            ->middleware('permission:kode.print')
+            ->name('print_label.sheet');
+        Route::put('print-label/format', [PrintLabelController::class, 'updateFormat'])
+            ->middleware('permission:kode.manage_format')
+            ->name('print_label.update_format');
     });
     Route::prefix('gudang')->name('gudang.')->group(function () {
         Route::get('perangkat', [PerangkatController::class, 'index'])
