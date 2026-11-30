@@ -3,6 +3,8 @@
 use App\Http\Controllers\Master\KategoriBarangController;
 use App\Http\Controllers\Master\KondisiController;
 use App\Http\Controllers\Gudang\PerangkatController;
+use App\Http\Controllers\Gudang\HabisPakaiController;
+use App\Http\Controllers\Log\StokMutasiController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -49,6 +51,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('perangkat/{barang}', [PerangkatController::class, 'destroy'])
             ->middleware('permission:barang.delete')
             ->name('perangkat.destroy');
+        Route::get('habis-pakai', [HabisPakaiController::class, 'index'])
+            ->middleware('permission:habis_pakai.view')
+            ->name('habis_pakai.index');
+        Route::post('habis-pakai', [HabisPakaiController::class, 'store'])
+            ->middleware('permission:habis_pakai.create')
+            ->name('habis_pakai.store');
+        Route::put('habis-pakai/{barangHabisPakai}', [HabisPakaiController::class, 'update'])
+            ->middleware('permission:habis_pakai.update')
+            ->name('habis_pakai.update');
+        Route::delete('habis-pakai/{barangHabisPakai}', [HabisPakaiController::class, 'destroy'])
+            ->middleware('permission:habis_pakai.delete')
+            ->name('habis_pakai.destroy');
+        Route::post('habis-pakai/{barangHabisPakai}/stok', [HabisPakaiController::class, 'mutasi'])
+            ->middleware('permission:stok.record')
+            ->name('habis_pakai.mutasi');
+    });
+    Route::prefix('log')->name('log.')->group(function () {
+        Route::get('habis-pakai', [StokMutasiController::class, 'index'])
+            ->middleware('permission:habis_pakai.view')
+            ->name('stok_mutasi.index');
     });
 });
 

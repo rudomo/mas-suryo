@@ -11,6 +11,8 @@ import type { NavEntry } from "@/types";
 import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
 import { index as kondisiIndex } from "@/routes/master/kondisi";
 import { index as perangkatIndex } from "@/routes/gudang/perangkat";
+import { index as habisPakaiIndex } from "@/routes/gudang/habis_pakai";
+import { index as stokMutasiIndex } from "@/routes/log/stok_mutasi";
 
 /**
  * Sidebar structure. A group is hidden automatically when none of its items
@@ -24,7 +26,7 @@ export const navigation: NavEntry[] = [
         icon: Warehouse,
         items: [
             { title: "Perangkat", href: perangkatIndex(), permission: "barang.view" },
-            // { title: "Habis Pakai", href: ..., permission: "habis_pakai.view" },
+            { title: "Habis Pakai", href: habisPakaiIndex(), permission: "habis_pakai.view" },
         ],
     },
     {
@@ -48,7 +50,7 @@ export const navigation: NavEntry[] = [
         icon: History,
         items: [
             // { title: "Log Kondisi Perangkat", href: ..., permission: "riwayat_kondisi.view" },
-            // { title: "Log Habis Pakai", href: ..., permission: "habis_pakai.view" },
+           { title: "Habis Pakai", href: stokMutasiIndex(), permission: "habis_pakai.view" },
         ],
     },
     {
