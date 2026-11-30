@@ -42,7 +42,7 @@ export const navigation: NavEntry[] = [
         title: "Perangkat Daerah",
         icon: Landmark,
         items: [
-            { title: "Data Perangkat Daerah", href: perangkatDaerahIndex(), permission: "perangkat_daerah.view" },
+            { title: "Data PD", href: perangkatDaerahIndex(), permission: "perangkat_daerah.view" },
             // { title: "Data PIC", href: ..., permission: "pic.view" },
         ],
     },
