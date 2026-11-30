@@ -1,10 +1,11 @@
 <?php
 
+use App\Http\Controllers\Gudang\HabisPakaiController;
+use App\Http\Controllers\Gudang\PerangkatController;
+use App\Http\Controllers\Log\StokMutasiController;
 use App\Http\Controllers\Master\KategoriBarangController;
 use App\Http\Controllers\Master\KondisiController;
-use App\Http\Controllers\Gudang\PerangkatController;
-use App\Http\Controllers\Gudang\HabisPakaiController;
-use App\Http\Controllers\Log\StokMutasiController;
+use App\Http\Controllers\PerangkatDaerah\PerangkatDaerahController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -71,6 +72,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('habis-pakai', [StokMutasiController::class, 'index'])
             ->middleware('permission:habis_pakai.view')
             ->name('stok_mutasi.index');
+    });
+    Route::prefix('perangkat-daerah')->name('perangkat_daerah.')->group(function () {
+        Route::get('/', [PerangkatDaerahController::class, 'index'])
+            ->middleware('permission:perangkat_daerah.view')
+            ->name('index');
+        Route::post('/', [PerangkatDaerahController::class, 'store'])
+            ->middleware('permission:perangkat_daerah.create')
+            ->name('store');
+        Route::put('{perangkatDaerah}', [PerangkatDaerahController::class, 'update'])
+            ->middleware('permission:perangkat_daerah.update')
+            ->name('update');
+        Route::delete('{perangkatDaerah}', [PerangkatDaerahController::class, 'destroy'])
+            ->middleware('permission:perangkat_daerah.delete')
+            ->name('destroy');
     });
 });
 
