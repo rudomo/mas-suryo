@@ -19,7 +19,7 @@
     type="button"
     variant="ghost"
     size="icon"
-    class="rounded-full {className}"
+    class="size-10 rounded-full transition cursor-pointer {className}"
     onclick={toggle}
     aria-label="Ganti tema"
     title="Ganti mode gelap / terang"
