@@ -10,7 +10,7 @@ class PerangkatDaerah extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['nama', 'alamat'];
+    protected $fillable = ['nama', 'alamat',kode_perangkat_daerah];
 
     public function pics(): HasMany
     {
