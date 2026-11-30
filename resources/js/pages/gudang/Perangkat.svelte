@@ -4,7 +4,7 @@
     export const layout = {
         breadcrumbs: [
             {
-                title: "Perangkat Gudang",
+                title: "Gudang Perangkat",
                 href: index(),
             },
         ],
