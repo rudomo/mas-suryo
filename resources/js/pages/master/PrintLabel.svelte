@@ -45,13 +45,11 @@
     import { can } from "@/lib/can";
     import { bersihkanPola, polaErrors, renderPola } from "@/lib/kodePola";
 
-    type SortKey = "printed_at" | "kode_awal" | "jumlah" | "user";
+    type SortKey = "printed_at" | "kode" | "user";
     type Batch = {
-        id: string;
+        id: number;
         printed_at: string;
-        kode_awal: string;
-        kode_akhir: string;
-        jumlah: number;
+        kode: string;
         user_nama: string;
     };
     type FormatInfo = {
@@ -101,7 +99,7 @@
     let sortDir = $state<"asc" | "desc">(filters.dir);
     let page = $state(batches.current_page);
     let perPage = $state(batches.per_page);
-    let expandedId = $state<string | null>(null);
+    let expandedId = $state<number | null>(null);
 
     function apply() {
         const params: Record<string, string | number> = {};
@@ -175,7 +173,7 @@
     let jumlah = $state<number | null>(10);
 
     const qty = $derived(
-        Math.min(500, Math.max(1, Math.floor(Number(jumlah) || 1))),
+        Math.min(140, Math.max(1, Math.floor(Number(jumlah) || 1))),
     );
     const awalNomor = $derived(format?.nomor_berikutnya ?? 1);
     const previewAwal = $derived(
@@ -186,7 +184,7 @@
     );
 
     function openPrint() {
-        jumlah = 10;
+        jumlah = 14;
         printOpen = true;
     }
 
@@ -231,22 +229,6 @@
     </button>
 {/snippet}
 
-{#snippet jumlahBadge(value: number)}
-    <span
-        class="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary"
-    >
-        {value} Label
-    </span>
-{/snippet}
-
-{#snippet kodeRange(row: Batch)}
-    <span class="font-mono font-semibold">{row.kode_awal}</span>
-    {#if row.kode_awal !== row.kode_akhir}
-        <span class="mx-1 text-muted-foreground">s/d</span>
-        <span class="font-mono font-semibold">{row.kode_akhir}</span>
-    {/if}
-{/snippet}
-
 <AppHead title="Cetak Label" />
 
 <div class="flex flex-1 flex-col gap-4 p-4">
@@ -256,8 +238,8 @@
                 Kode Aset &amp; Cetak Label
             </h1>
             <p class="text-sm text-muted-foreground">
-                Riwayat penerbitan nomor seri label aset baru dan pengaturan
-                format penomoran.
+                Kode terakhir yang dicetak pada setiap proses cetak, dan
+                pengaturan format penomoran.
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -323,10 +305,7 @@
                         {@render sortLabel("Waktu Cetak", "printed_at")}
                     </TableHead>
                     <TableHead>
-                        {@render sortLabel("Rentang Kode Aset", "kode_awal")}
-                    </TableHead>
-                    <TableHead class="text-right">
-                        {@render sortLabel("Jumlah Label", "jumlah")}
+                        {@render sortLabel("Kode Terakhir", "kode")}
                     </TableHead>
                     <TableHead>
                         {@render sortLabel("Dicetak Oleh", "user")}
@@ -345,18 +324,17 @@
                                 {w.jam}
                             </div>
                         </TableCell>
-                        <TableCell class="break-all whitespace-normal">
-                            {@render kodeRange(row)}
-                        </TableCell>
-                        <TableCell class="text-right">
-                            {@render jumlahBadge(row.jumlah)}
+                        <TableCell
+                            class="font-mono font-semibold break-all whitespace-normal"
+                        >
+                            {row.kode}
                         </TableCell>
                         <TableCell>{row.user_nama}</TableCell>
                     </TableRow>
                 {:else}
                     <TableRow>
                         <TableCell
-                            colspan={4}
+                            colspan={3}
                             class="py-10 text-center text-muted-foreground"
                         >
                             {emptyText}
@@ -380,15 +358,14 @@
                         (expandedId = expandedId === row.id ? null : row.id)}
                 >
                     <div class="min-w-0 flex-1">
-                        <p class="text-xs leading-snug break-all sm:text-sm">
-                            {@render kodeRange(row)}
+                        <p
+                            class="font-mono text-xs leading-snug font-semibold break-all sm:text-sm"
+                        >
+                            {row.kode}
                         </p>
                         <p class="mt-2 text-xs text-muted-foreground">
                             {w.tanggal}{w.jam ? ` • ${w.jam}` : ""}
                         </p>
-                    </div>
-                    <div class="shrink-0">
-                        {@render jumlahBadge(row.jumlah)}
                     </div>
                 </button>
                 {#if expandedId === row.id}
@@ -438,15 +415,18 @@
                             name="jumlah"
                             type="number"
                             min={1}
-                            max={500}
+                            max={140}
                             step={1}
                             bind:value={jumlah}
                             required
                             class="font-mono text-base font-bold"
                         />
                         <p class="text-xs text-muted-foreground">
-                            Maksimal 500 label dalam satu kali proses cetak
-                            (1–500).
+                            Default ukuran 4x10 cm, 14 label per lembar A4.
+                            Ukuran bisa diatur di halaman cetak. 1 lembar bisa
+                            memuat lebih banyak untuk ukuran yang lebih kecil.
+                            Disarankan ukuran paling kecil 2.5x9.5 cm, 22 label
+                            per lembar. Maksimal 140 label sekali cetak.
                         </p>
                         <InputError message={errors.jumlah} />
                     </div>

@@ -4,11 +4,11 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class () extends Migration {
     /**
-     * Buku besar kode yang sudah diterbitkan/dicetak. Hanya ditambah, tidak pernah diubah
-     * atau dihapus: nomor yang sudah keluar tidak akan pernah dipakai lagi.
+     * Pelacak nomor urut cetak label: satu baris per proses cetak, berisi kode TERAKHIR yang
+     * dicetak (bukan setiap label). Nomor berikutnya = nomor terbesar + 1. Hanya ditambah,
+     * tidak pernah diubah atau dihapus.
      */
     public function up(): void
     {

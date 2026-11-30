@@ -6,7 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Satu kode yang sudah diterbitkan untuk dicetak sebagai stiker.
+ * Kode TERAKHIR yang dicetak pada satu proses cetak label: satu baris per proses cetak,
+ * bukan satu baris per label. Dipakai untuk melanjutkan nomor urut berikutnya
+ * (lihat KodeFormat::nomorBerikutnya()).
  * Hanya ditambah: jangan diubah atau dihapus.
  */
 class Kode extends Model

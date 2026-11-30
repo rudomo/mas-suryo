@@ -19,15 +19,13 @@ class PrintLabelController extends Controller
 {
     private const PER_PAGE_OPTIONS = [5, 10, 25];
 
-    private const SORTS = ['printed_at', 'kode_awal', 'jumlah', 'user'];
-
-    private const MAX_LABEL = 500;
+    private const SORTS = ['printed_at', 'kode', 'user'];
 
     private const FORMAT_NAMA = 'Format Kode Aset';
 
     /**
-     * The log shows one row per print batch: kodes rows that share format, user
-     * and created_at (they are inserted together in one transaction).
+     * The log is the kodes table itself: one row per print job, holding the LAST kode
+     * printed in that job.
      */
     public function index(Request $request): Response
     {
@@ -41,69 +39,37 @@ class PrintLabelController extends Controller
         $q = trim((string) $request->input('q', ''));
 
         $query = Kode::query()
-            ->selectRaw('kode_format_id, user_id, created_at, MIN(nomor) as nomor_awal, MAX(nomor) as nomor_akhir, COUNT(*) as jumlah')
-            ->groupBy('kode_format_id', 'user_id', 'created_at')
+            ->with('user:id,name')
             ->when($q !== '', function ($qb) use ($q) {
                 $like = '%'.addcslashes($q, '%_\\').'%';
 
-                // Matches a whole batch when any of its kodes, its user or its date matches.
                 $qb->where(function ($w) use ($like) {
-                    $w->whereExists(function ($sub) use ($like) {
-                        $sub->selectRaw('1')
-                            ->from('kodes as k2')
-                            ->whereColumn('k2.kode_format_id', 'kodes.kode_format_id')
-                            ->whereColumn('k2.user_id', 'kodes.user_id')
-                            ->whereColumn('k2.created_at', 'kodes.created_at')
-                            ->where('k2.kode', 'like', $like);
-                    })
+                    $w->where('kodes.kode', 'like', $like)
                         ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like))
                         ->orWhereRaw('CAST(kodes.created_at AS CHAR) like ?', [$like]);
                 });
             });
 
         match ($sort) {
-            'printed_at' => $query->orderBy('created_at', $dir),
-            'kode_awal' => $query->orderBy('nomor_awal', $dir),
-            'jumlah' => $query->orderBy('jumlah', $dir),
+            'printed_at' => $query->orderBy('kodes.created_at', $dir),
+            'kode' => $query->orderBy('kodes.nomor', $dir),
             'user' => $query->orderBy(
                 User::query()->select('name')->whereColumn('users.id', 'kodes.user_id'),
                 $dir,
             ),
         };
 
-        $paginator = $query->orderBy('nomor_awal', $dir)->paginate($perPage);
-        $rows = $paginator->getCollection();
-
-        $users = User::query()
-            ->whereIn('id', $rows->pluck('user_id')->unique())
-            ->pluck('name', 'id');
-
-        // First and last kode text of every batch on this page, in one query.
-        $kodePerNomor = collect();
-        if ($rows->isNotEmpty()) {
-            $kodePerNomor = Kode::query()
-                ->where(function ($w) use ($rows) {
-                    foreach ($rows as $b) {
-                        $w->orWhere(fn ($x) => $x
-                            ->where('kode_format_id', $b->kode_format_id)
-                            ->whereIn('nomor', [$b->nomor_awal, $b->nomor_akhir]));
-                    }
-                })
-                ->get(['kode_format_id', 'nomor', 'kode'])
-                ->keyBy(fn (Kode $k) => $k->kode_format_id.':'.$k->nomor);
-        }
+        $paginator = $query->orderBy('kodes.id', $dir)->paginate($perPage);
 
         $format = KodeFormat::yangAktif();
 
         return Inertia::render('master/PrintLabel', [
             'batches' => [
-                'data' => $rows->map(fn (Kode $b) => [
-                    'id' => $b->kode_format_id.'-'.$b->nomor_awal,
-                    'printed_at' => $b->created_at->format('Y-m-d H:i:s'),
-                    'kode_awal' => $kodePerNomor->get($b->kode_format_id.':'.$b->nomor_awal)?->kode ?? '-',
-                    'kode_akhir' => $kodePerNomor->get($b->kode_format_id.':'.$b->nomor_akhir)?->kode ?? '-',
-                    'jumlah' => (int) $b->jumlah,
-                    'user_nama' => $users->get($b->user_id, '-'),
+                'data' => $paginator->getCollection()->map(fn (Kode $k) => [
+                    'id' => $k->id,
+                    'printed_at' => $k->created_at->format('Y-m-d H:i:s'),
+                    'kode' => $k->kode,
+                    'user_nama' => $k->user?->name ?? '-',
                 ])->values(),
                 'total' => $paginator->total(),
                 'current_page' => $paginator->currentPage(),
@@ -123,14 +89,17 @@ class PrintLabelController extends Controller
         ]);
     }
 
-    /** Issues N new kodes in one transaction, then opens the print sheet for that range. */
+    /**
+     * Records ONLY the last label of the job (so the next job continues from it), keeps the
+     * full list of kodes in the session for the print sheet, and opens the sheet.
+     */
     public function store(PrintLabelRequest $request): RedirectResponse
     {
         $jumlah = $request->integer('jumlah');
         $userId = $request->user()->id;
 
         try {
-            $hasil = DB::transaction(function () use ($jumlah, $userId) {
+            $kodes = DB::transaction(function () use ($jumlah, $userId) {
                 $format = KodeFormat::query()->aktif()->lockForUpdate()->first();
 
                 if (! $format) {
@@ -138,62 +107,59 @@ class PrintLabelController extends Controller
                 }
 
                 $awal = $format->nomorBerikutnya();
+                $akhir = $awal + $jumlah - 1;
                 $sekarang = now();
 
-                $baris = [];
-                for ($i = 0; $i < $jumlah; $i++) {
-                    $nomor = $awal + $i;
-
-                    $baris[] = [
-                        'kode_format_id' => $format->id,
-                        'nomor' => $nomor,
-                        'kode' => $format->render($nomor, $sekarang),
-                        'user_id' => $userId,
-                        'created_at' => $sekarang,
-                    ];
+                $kodes = [];
+                for ($nomor = $awal; $nomor <= $akhir; $nomor++) {
+                    $kodes[] = $format->render($nomor, $sekarang);
                 }
 
-                Kode::query()->insert($baris);
+                Kode::query()->create([
+                    'kode_format_id' => $format->id,
+                    'nomor' => $akhir,
+                    'kode' => $kodes[array_key_last($kodes)],
+                    'user_id' => $userId,
+                ]);
 
-                return ['format' => $format->id, 'dari' => $awal, 'sampai' => $awal + $jumlah - 1];
+                return $kodes;
             });
         } catch (UniqueConstraintViolationException) {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => 'Sebagian kode sudah pernah terbit. Ubah pola atau nomor urut berikutnya, lalu coba lagi.',
+                'message' => 'Kode terakhir ini sudah pernah tercatat. Ubah pola atau nomor urut berikutnya, lalu coba lagi.',
             ]);
 
             return back();
         }
 
-        if ($hasil === null) {
+        if ($kodes === null) {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'Format kode belum diatur.']);
 
             return back();
         }
 
-        return redirect()->route('master.print_label.sheet', $hasil);
+        $request->session()->put('print_label_job', ['kodes' => $kodes]);
+
+        return redirect()->route('master.print_label.sheet');
     }
 
-    /** Read-only: shows kodes that were already issued. It never issues new numbers. */
-    public function sheet(Request $request): Response
+    /** Shows the kodes of the most recent print job in this session. It never issues numbers. */
+    public function sheet(Request $request): Response|RedirectResponse
     {
-        $format = $request->integer('format');
-        $dari = $request->integer('dari');
-        $sampai = $request->integer('sampai');
+        $kodes = $request->session()->get('print_label_job.kodes');
 
-        abort_if($dari < 1 || $sampai < $dari || $sampai - $dari >= self::MAX_LABEL, 404);
+        if (! is_array($kodes) || $kodes === []) {
+            Inertia::flash('toast', [
+                'type' => 'info',
+                'message' => 'Lembar label sudah tidak tersedia. Cetak label baru dari halaman ini.',
+            ]);
 
-        $kodes = Kode::query()
-            ->where('kode_format_id', $format)
-            ->whereBetween('nomor', [$dari, $sampai])
-            ->orderBy('nomor')
-            ->pluck('kode');
-
-        abort_if($kodes->isEmpty(), 404);
+            return redirect()->route('master.print_label.index');
+        }
 
         return Inertia::render('master/PrintLabelSheet', [
-            'kodes' => $kodes->values(),
+            'kodes' => array_values($kodes),
         ]);
     }
 
