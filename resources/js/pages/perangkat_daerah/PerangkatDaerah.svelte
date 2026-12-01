@@ -12,7 +12,7 @@
 </script>
 
 <script lang="ts">
-    import { Form, router } from "@inertiajs/svelte";
+    import { Form, Link, router } from "@inertiajs/svelte";
     import ArrowDown from "@lucide/svelte/icons/arrow-down";
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
     import Ellipsis from "@lucide/svelte/icons/ellipsis";
@@ -20,6 +20,8 @@
     import Plus from "@lucide/svelte/icons/plus";
     import Search from "@lucide/svelte/icons/search";
     import Trash from "@lucide/svelte/icons/trash";
+    import UserPlus from "@lucide/svelte/icons/user-plus";
+    import Users from "@lucide/svelte/icons/users";
     import { untrack } from "svelte";
     import PerangkatDaerahController from "@/actions/App/Http/Controllers/PerangkatDaerah/PerangkatDaerahController";
     import AppHead from "@/components/AppHead.svelte";
@@ -52,6 +54,7 @@
     } from "@/components/ui/table";
     import { Textarea } from "@/components/ui/textarea";
     import { can } from "@/lib/can";
+    import { index as picIndex } from "@/routes/perangkat_daerah/pic";
 
     type SortKey = "nama" | "alamat" | "pics_count" | "barangs_count";
     type Row = {
@@ -80,7 +83,11 @@
     const canCreate = $derived(can("perangkat_daerah.create"));
     const canUpdate = $derived(can("perangkat_daerah.update"));
     const canDelete = $derived(can("perangkat_daerah.delete"));
-    const hasRowActions = $derived(canUpdate || canDelete);
+    const canViewPic = $derived(can("pic.view"));
+    const canAddPic = $derived(can("pic.create"));
+    const hasRowActions = $derived(
+        canUpdate || canDelete || canViewPic || canAddPic,
+    );
 
     /* ---------- list: server-side, the URL holds the state ---------- */
     let search = $state(filters.q);
@@ -181,6 +188,20 @@
     </span>
 {/snippet}
 
+{#snippet picBadge(row: Row)}
+    {#if canViewPic}
+        <Link
+            href={picIndex({ query: { perangkat_daerah: row.id } }).url}
+            class="rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            aria-label="Lihat PIC {row.nama}"
+        >
+            {@render countBadge(row.pics_count)}
+        </Link>
+    {:else}
+        {@render countBadge(row.pics_count)}
+    {/if}
+{/snippet}
+
 {#snippet rowActions(row: Row)}
     <DropdownMenu>
         <DropdownMenuTrigger>
@@ -196,6 +217,33 @@
             {/snippet}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="min-w-44 p-2">
+            {#if canViewPic}
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    onSelect={() =>
+                        router.get(
+                            picIndex({ query: { perangkat_daerah: row.id } })
+                                .url,
+                        )}
+                >
+                    <Users />
+                    Lihat PIC
+                </DropdownMenuItem>
+            {/if}
+            {#if canAddPic}
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    onSelect={() =>
+                        router.get(
+                            picIndex({
+                                query: { perangkat_daerah: row.id, tambah: 1 },
+                            }).url,
+                        )}
+                >
+                    <UserPlus />
+                    Tambah PIC
+                </DropdownMenuItem>
+            {/if}
             {#if canUpdate}
                 <DropdownMenuItem
                     class="gap-2.5 rounded-lg px-3 py-2"
@@ -288,9 +336,9 @@
                     <TableHead>
                         {@render sortLabel("Perangkat Daerah", "nama")}
                     </TableHead>
-                    <TableHead
-                        >{@render sortLabel("Alamat", "alamat")}</TableHead
-                    >
+                    <TableHead>
+                        {@render sortLabel("Alamat", "alamat")}
+                    </TableHead>
                     <TableHead>
                         {@render sortLabel("PIC", "pics_count")}
                     </TableHead>
@@ -320,9 +368,7 @@
                         <TableCell class="max-w-md whitespace-normal">
                             {row.alamat ?? "-"}
                         </TableCell>
-                        <TableCell
-                            >{@render countBadge(row.pics_count)}</TableCell
-                        >
+                        <TableCell>{@render picBadge(row)}</TableCell>
                         <TableCell>
                             {@render countBadge(row.barangs_count)}
                         </TableCell>

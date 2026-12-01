@@ -7,6 +7,7 @@ use App\Http\Controllers\Master\KategoriBarangController;
 use App\Http\Controllers\Master\KondisiController;
 use App\Http\Controllers\PerangkatDaerah\PerangkatDaerahController;
 use App\Http\Controllers\Master\PrintLabelController;
+use App\Http\Controllers\Pic\PicController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -102,6 +103,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('{perangkatDaerah}', [PerangkatDaerahController::class, 'destroy'])
             ->middleware('permission:perangkat_daerah.delete')
             ->name('destroy');
+        Route::prefix('pic')->name('pic.')->group(function () {
+            Route::get('/', [PicController::class, 'index'])
+                ->middleware('permission:pic.view')
+                ->name('index');
+            Route::post('/', [PicController::class, 'store'])
+                ->middleware('permission:pic.create')
+                ->name('store');
+            Route::put('{pic}', [PicController::class, 'update'])
+                ->middleware('permission:pic.update')
+                ->name('update');
+            Route::delete('{pic}', [PicController::class, 'destroy'])
+                ->middleware('permission:pic.delete')
+                ->name('destroy');
+        });
     });
 });
 

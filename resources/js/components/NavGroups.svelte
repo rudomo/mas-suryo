@@ -29,8 +29,29 @@
 
     const isGroup = (entry: NavEntry): entry is NavGroup => "items" in entry;
     const allowed = (item: NavItem) => !item.permission || can(item.permission);
+    // Several items can match one URL (e.g. /perangkat-daerah and /perangkat-daerah/pic):
+    // only the most specific (longest) match is active.
+    const activeHref = $derived.by(() => {
+        const items = entries.flatMap((entry) =>
+            isGroup(entry) ? entry.items : [entry],
+        );
+        let best = "";
+
+        for (const item of items) {
+            const href = toUrl(item.href);
+
+            if (
+                url.isCurrentOrParentUrl(item.href, url.currentUrl) &&
+                href.length > best.length
+            ) {
+                best = href;
+            }
+        }
+
+        return best;
+    });
     const isActive = (item: NavItem) =>
-        url.isCurrentOrParentUrl(item.href, url.currentUrl);
+        activeHref !== "" && toUrl(item.href) === activeHref;
     const groupActive = (group: NavGroup) => group.items.some(isActive);
 
     // Drop items the user may not see, and groups left without items.

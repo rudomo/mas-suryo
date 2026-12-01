@@ -16,6 +16,7 @@ import { index as habisPakaiIndex } from "@/routes/gudang/habis_pakai";
 import { index as stokMutasiIndex } from "@/routes/log/stok_mutasi";
 import { index as perangkatDaerahIndex } from "@/routes/perangkat_daerah";
 import { index as printLabelIndex } from "@/routes/master/print_label";
+import { index as picIndex } from "@/routes/perangkat_daerah/pic";
 
 /**
  * Sidebar structure. A group is hidden automatically when none of its items
@@ -45,7 +46,7 @@ export const navigation: NavEntry[] = [
         icon: Landmark,
         items: [
             { title: "Data PD", href: perangkatDaerahIndex(), permission: "perangkat_daerah.view" },
-            // { title: "Data PIC", href: ..., permission: "pic.view" },
+            { title: "Data PIC", href: picIndex(), permission: "pic.view" },
         ],
     },
     {
