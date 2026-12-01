@@ -168,26 +168,6 @@
         };
     }
 
-    /* ---------- Cetak Label dialog ---------- */
-    let printOpen = $state(false);
-    let jumlah = $state<number | null>(10);
-
-    const qty = $derived(
-        Math.min(140, Math.max(1, Math.floor(Number(jumlah) || 1))),
-    );
-    const awalNomor = $derived(format?.nomor_berikutnya ?? 1);
-    const previewAwal = $derived(
-        format ? renderPola(format.pola, awalNomor) : "",
-    );
-    const previewAkhir = $derived(
-        format ? renderPola(format.pola, awalNomor + qty - 1) : "",
-    );
-
-    function openPrint() {
-        jumlah = 14;
-        printOpen = true;
-    }
-
     /* ---------- Edit Format dialog ---------- */
     let formatOpen = $state(false);
     let formKey = $state(0);
@@ -255,7 +235,7 @@
             {/if}
             {#if canPrint}
                 <Button
-                    onclick={openPrint}
+                    onclick={() => router.get(PrintLabelController.sheet().url)}
                     disabled={!format}
                     data-test="print-label-button"
                 >
@@ -388,105 +368,6 @@
 
     <DataPagination total={batches.total} bind:page bind:perPage />
 </div>
-
-<!-- Cetak Label dialog -->
-<Dialog bind:open={printOpen}>
-    <DialogContent class="sm:max-w-md">
-        <DialogHeader>
-            <DialogTitle>Cetak Label Kode Aset</DialogTitle>
-            <DialogDescription>
-                Nomor urut otomatis melanjutkan dari nomor terakhir.
-            </DialogDescription>
-        </DialogHeader>
-
-        {#if format}
-            <Form
-                {...PrintLabelController.store.form()}
-                class="space-y-4"
-                onSuccess={() => (printOpen = false)}
-            >
-                {#snippet children({ errors, processing })}
-                    <div class="grid gap-2">
-                        <Label for="print-jumlah">
-                            Jumlah Label yang Dicetak
-                        </Label>
-                        <Input
-                            id="print-jumlah"
-                            name="jumlah"
-                            type="number"
-                            min={1}
-                            max={140}
-                            step={1}
-                            bind:value={jumlah}
-                            required
-                            class="font-mono text-base font-bold"
-                        />
-                        <p class="text-xs text-muted-foreground">
-                            Default ukuran 4x10 cm, 14 label per lembar A4.
-                            Ukuran bisa diatur di halaman cetak. 1 lembar bisa
-                            memuat lebih banyak untuk ukuran yang lebih kecil.
-                            Disarankan ukuran paling kecil 2.5x9.5 cm, 22 label
-                            per lembar. Maksimal 140 label sekali cetak.
-                        </p>
-                        <InputError message={errors.jumlah} />
-                    </div>
-
-                    <div class="space-y-2 rounded-xl border bg-muted/50 p-4">
-                        <p
-                            class="text-[11px] font-bold tracking-wider text-muted-foreground uppercase"
-                        >
-                            Pratinjau Rentang Nomor
-                        </p>
-                        <div
-                            class="flex flex-col gap-1.5 font-mono text-xs font-bold sm:flex-row sm:items-center sm:gap-2"
-                        >
-                            <span
-                                class="rounded-lg border bg-card px-2.5 py-1 break-all text-primary"
-                            >
-                                {previewAwal}
-                            </span>
-                            {#if qty > 1}
-                                <span class="text-muted-foreground">s/d</span>
-                                <span
-                                    class="rounded-lg border bg-card px-2.5 py-1 break-all text-primary"
-                                >
-                                    {previewAkhir}
-                                </span>
-                            {/if}
-                        </div>
-                    </div>
-
-                    <p
-                        class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"
-                    >
-                        Nomor yang sudah dicetak tidak dapat dicetak ulang untuk
-                        mencegah duplikasi stiker fisik aset. Setelah klik Cetak
-                        Sekarang, lembar label terbuka; gunakan tombol Cetak di
-                        sana.
-                    </p>
-
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onclick={() => (printOpen = false)}
-                        >
-                            Batal
-                        </Button>
-                        <Button
-                            type="submit"
-                            disabled={processing}
-                            data-test="confirm-print-label-button"
-                        >
-                            <Printer />
-                            Cetak Sekarang
-                        </Button>
-                    </DialogFooter>
-                {/snippet}
-            </Form>
-        {/if}
-    </DialogContent>
-</Dialog>
 
 <!-- Edit Format dialog -->
 <Dialog bind:open={formatOpen}>

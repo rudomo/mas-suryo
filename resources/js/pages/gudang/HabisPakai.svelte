@@ -70,6 +70,9 @@
     import History from "@lucide/svelte/icons/history";
     import { index as logIndex } from "@/routes/log/stok_mutasi";
 
+    import KodeInput from "@/components/KodeInput.svelte";
+    import ScanButton from "@/components/ScanButton.svelte";
+
     type SortKey = "nama" | "jumlah" | "minimal" | "lokasi" | "status";
     type StokMode = "masuk" | "keluar" | "koreksi";
     type Row = {
@@ -471,6 +474,12 @@
                     </span>
                 {/if}
             </Button>
+            <ScanButton
+                onscan={(kode) => {
+                    search = kode;
+                    onSearchInput();
+                }}
+            />
         </div>
 
         {#if filtersOpen}
@@ -776,13 +785,12 @@
                         </div>
                         <div class="grid gap-2 sm:col-span-2">
                             <Label for="habis-pakai-kode">Kode Barang</Label>
-                            <Input
+                            <KodeInput
                                 id="habis-pakai-kode"
                                 name="kode"
                                 value={editing?.kode ?? ""}
                                 maxlength={50}
                                 autocomplete="off"
-                                class="font-mono"
                                 placeholder="Opsional, contoh: 405.18.00001.2026"
                             />
                             <InputError message={errors.kode} />

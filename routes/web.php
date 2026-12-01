@@ -48,6 +48,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('print-label/lembar', [PrintLabelController::class, 'sheet'])
             ->middleware('permission:kode.print')
             ->name('print_label.sheet');
+        Route::get('print-label/lembar/tercatat', [PrintLabelController::class, 'printed'])
+            ->middleware('permission:kode.print')
+            ->name('print_label.printed');
         Route::put('print-label/format', [PrintLabelController::class, 'updateFormat'])
             ->middleware('permission:kode.manage_format')
             ->name('print_label.update_format');

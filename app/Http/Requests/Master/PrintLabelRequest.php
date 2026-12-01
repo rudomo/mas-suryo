@@ -12,12 +12,16 @@ class PrintLabelRequest extends FormRequest
     }
 
     /**
+     * `kode_awal` is the first kode the sheet previewed; the controller compares it with
+     * the first kode it would really issue, so the printed kodes always match the preview.
+     *
      * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
         return [
-            'jumlah' => ['required', 'integer', 'between:1,500'],
+            'jumlah' => ['required', 'integer', 'between:10,100'],
+            'kode_awal' => ['required', 'string', 'max:50'],
         ];
     }
 
@@ -29,7 +33,9 @@ class PrintLabelRequest extends FormRequest
         return [
             'jumlah.required' => 'Jumlah label wajib diisi.',
             'jumlah.integer' => 'Jumlah label harus berupa angka bulat.',
-            'jumlah.between' => 'Jumlah label harus antara 1 dan 500.',
+            'jumlah.between' => 'Jumlah label harus antara 10 dan 100.',
+            'kode_awal.required' => 'Lembar label sudah kedaluwarsa. Muat ulang halaman.',
+            'kode_awal.max' => 'Kode awal tidak valid. Muat ulang halaman.',
         ];
     }
 }

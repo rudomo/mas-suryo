@@ -62,6 +62,8 @@
     import { Textarea } from "@/components/ui/textarea";
     import { can } from "@/lib/can";
     import CreatableCombobox from "@/components/CreatableCombobox.svelte";
+    import KodeInput from "@/components/KodeInput.svelte";
+    import ScanButton from "@/components/ScanButton.svelte";
 
     type SortKey = "nama" | "serial" | "lokasi" | "kondisi" | "tahun";
     type Row = {
@@ -375,6 +377,12 @@
                     </span>
                 {/if}
             </Button>
+            <ScanButton
+                onscan={(kode) => {
+                    search = kode;
+                    onSearchInput();
+                }}
+            />
         </div>
 
         {#if filtersOpen}
@@ -711,14 +719,13 @@
 
                         <div class="grid gap-2">
                             <Label for="perangkat-kode">Kode Barang</Label>
-                            <Input
+                            <KodeInput
                                 id="perangkat-kode"
                                 name="kode"
                                 value={editing?.kode ?? ""}
                                 maxlength={50}
                                 required
                                 autocomplete="off"
-                                class="font-mono"
                                 placeholder="1.3.2.10.02.04.012"
                             />
                             <InputError message={errors.kode} />

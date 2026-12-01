@@ -90,20 +90,23 @@ class PrintLabelController extends Controller
     }
 
     /**
-     * Records ONLY the last label of the job (so the next job continues from it), keeps the
-     * full list of kodes in the session for the print sheet, and opens the sheet.
+     * Issues the numbers and records ONLY the last label of the job (so the next job
+     * continues from it). The sheet sends the first kode it previewed; if another job moved
+     * the sequence in the meantime, nothing is issued and the preview is reloaded. The full
+     * list of kodes is kept in the session for the committed sheet.
      */
     public function store(PrintLabelRequest $request): RedirectResponse
     {
         $jumlah = $request->integer('jumlah');
+        $kodeAwal = (string) $request->input('kode_awal');
         $userId = $request->user()->id;
 
         try {
-            $kodes = DB::transaction(function () use ($jumlah, $userId) {
+            $hasil = DB::transaction(function () use ($jumlah, $kodeAwal, $userId) {
                 $format = KodeFormat::query()->aktif()->lockForUpdate()->first();
 
                 if (! $format) {
-                    return null;
+                    return ['status' => 'tanpa_format'];
                 }
 
                 $awal = $format->nomorBerikutnya();
@@ -115,6 +118,10 @@ class PrintLabelController extends Controller
                     $kodes[] = $format->render($nomor, $sekarang);
                 }
 
+                if ($kodes[0] !== $kodeAwal) {
+                    return ['status' => 'berubah'];
+                }
+
                 Kode::query()->create([
                     'kode_format_id' => $format->id,
                     'nomor' => $akhir,
@@ -122,7 +129,7 @@ class PrintLabelController extends Controller
                     'user_id' => $userId,
                 ]);
 
-                return $kodes;
+                return ['status' => 'ok', 'kodes' => $kodes];
             });
         } catch (UniqueConstraintViolationException) {
             Inertia::flash('toast', [
@@ -133,33 +140,68 @@ class PrintLabelController extends Controller
             return back();
         }
 
-        if ($kodes === null) {
+        if ($hasil['status'] === 'tanpa_format') {
             Inertia::flash('toast', ['type' => 'error', 'message' => 'Format kode belum diatur.']);
 
             return back();
         }
 
-        $request->session()->put('print_label_job', ['kodes' => $kodes]);
+        if ($hasil['status'] === 'berubah') {
+            Inertia::flash('toast', [
+                'type' => 'warning',
+                'message' => 'Nomor berikutnya sudah berubah karena ada pencetakan lain. Lembar dimuat ulang dengan nomor terbaru; periksa lalu cetak lagi.',
+            ]);
 
-        return redirect()->route('master.print_label.sheet');
+            return back();
+        }
+
+        $request->session()->put('print_label_job', ['kodes' => $hasil['kodes']]);
+
+        return redirect()->route('master.print_label.printed');
     }
 
-    /** Shows the kodes of the most recent print job in this session. It never issues numbers. */
-    public function sheet(Request $request): Response|RedirectResponse
+    /**
+     * Preview of a NEW print job. It never issues numbers: the browser builds the kodes
+     * from the next number and the pola, so the quantity can change instantly.
+     */
+    public function sheet(): Response|RedirectResponse
+    {
+        $format = KodeFormat::yangAktif();
+
+        if (! $format) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'Format kode belum diatur.']);
+
+            return redirect()->route('master.print_label.index');
+        }
+
+        return Inertia::render('master/PrintLabelSheet', [
+            'mode' => 'pratinjau',
+            'kodes' => [],
+            'format' => [
+                'pola' => $format->pola,
+                'nomor_berikutnya' => $format->nomorBerikutnya(),
+            ],
+        ]);
+    }
+
+    /** Shows the kodes of the most recent committed job in this session. It never issues numbers. */
+    public function printed(Request $request): Response|RedirectResponse
     {
         $kodes = $request->session()->get('print_label_job.kodes');
 
         if (! is_array($kodes) || $kodes === []) {
             Inertia::flash('toast', [
                 'type' => 'info',
-                'message' => 'Lembar label sudah tidak tersedia. Cetak label baru dari halaman ini.',
+                'message' => 'Lembar label sudah tidak tersedia. Mulai dari tombol Cetak Label.',
             ]);
 
             return redirect()->route('master.print_label.index');
         }
 
         return Inertia::render('master/PrintLabelSheet', [
+            'mode' => 'tercatat',
             'kodes' => array_values($kodes),
+            'format' => null,
         ]);
     }
 
