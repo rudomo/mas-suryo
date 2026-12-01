@@ -13,7 +13,7 @@ class BarangHabisPakai extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'kategori_barang_id', 'nama', 'satuan', 'minimal', 'jumlah', 'lokasi_simpan',
+    'kode', 'kategori_barang_id', 'nama', 'satuan', 'minimal', 'jumlah', 'lokasi_simpan',
     ];
 
     protected function casts(): array

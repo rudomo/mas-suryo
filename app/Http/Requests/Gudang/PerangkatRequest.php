@@ -5,6 +5,7 @@ namespace App\Http\Requests\Gudang;
 use App\Enums\TipeKategori;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use App\Rules\UniqueKodeAset;
 
 class PerangkatRequest extends FormRequest
 {
@@ -49,11 +50,11 @@ class PerangkatRequest extends FormRequest
                 'max:100',
                 Rule::unique('barangs', 'serial')->ignore($this->route('barang')),
             ],
-            'kode' => [
+                'kode' => [
                 'required',
                 'string',
                 'max:50',
-                Rule::unique('barangs', 'kode')->ignore($this->route('barang')),
+                new UniqueKodeAset('barangs', $this->route('barang')?->getKey()),
             ],
             'kondisi_id' => ['required', Rule::exists('kondisis', 'id')],
             'tahun' => ['nullable', 'integer', 'between:2000,'.(now()->year + 1)],
@@ -77,7 +78,6 @@ class PerangkatRequest extends FormRequest
             'serial.unique' => 'Serial number sudah digunakan (termasuk data yang sudah dihapus).',
             'kode.required' => 'Kode barang wajib diisi.',
             'kode.max' => 'Kode barang maksimal 50 karakter.',
-            'kode.unique' => 'Kode barang sudah digunakan (termasuk data yang sudah dihapus).',
             'kondisi_id.required' => 'Kondisi wajib dipilih.',
             'kondisi_id.exists' => 'Kondisi tidak valid.',
             'tahun.integer' => 'Tahun harus berupa angka.',

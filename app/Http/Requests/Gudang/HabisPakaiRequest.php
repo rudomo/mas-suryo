@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Gudang;
 
 use App\Enums\TipeKategori;
+use App\Rules\UniqueKodeAset;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,7 +20,7 @@ class HabisPakaiRequest extends FormRequest
     {
         $trimmed = [];
 
-        foreach (['nama', 'satuan', 'lokasi_simpan'] as $field) {
+        foreach (['kode', 'nama', 'satuan', 'lokasi_simpan'] as $field) {
             if (is_string($this->input($field))) {
                 $trimmed[$field] = trim($this->input($field));
             }
@@ -37,6 +38,12 @@ class HabisPakaiRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
+            'kode' => [
+                'nullable',
+                'string',
+                'max:50',
+                new UniqueKodeAset('barang_habis_pakais', $this->route('barangHabisPakai')?->getKey()),
+            ],
             'kategori_barang_id' => [
                 'required',
                 Rule::exists('kategori_barangs', 'id')->where('tipe', TipeKategori::Consumable->value),
@@ -60,6 +67,7 @@ class HabisPakaiRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'kode.max' => 'Kode barang maksimal 50 karakter.',
             'kategori_barang_id.required' => 'Kategori wajib dipilih.',
             'kategori_barang_id.exists' => 'Kategori tidak valid.',
             'nama.required' => 'Nama barang wajib diisi.',

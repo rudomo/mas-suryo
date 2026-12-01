@@ -74,6 +74,7 @@
     type StokMode = "masuk" | "keluar" | "koreksi";
     type Row = {
         id: number;
+        kode: string | null;
         nama: string;
         satuan: string;
         jumlah: number;
@@ -85,6 +86,7 @@
         status: "Aman" | "Menipis" | "Habis";
         can_delete: boolean;
     };
+
     type KategoriOption = { id: number; nama: string; icon: string | null };
 
     let {
@@ -442,7 +444,7 @@
                 />
                 <Input
                     type="search"
-                    placeholder="Cari nama barang, kategori, lokasi…"
+                    placeholder="Cari nama, kode, kategori, lokasi…"
                     class="h-8 pl-9 text-xs md:text-xs"
                     bind:value={search}
                     oninput={onSearchInput}
@@ -604,6 +606,13 @@
                                     <div class="leading-snug font-semibold">
                                         {row.nama}
                                     </div>
+                                    {#if row.kode}
+                                        <div
+                                            class="font-mono text-xs text-muted-foreground"
+                                        >
+                                            {row.kode}
+                                        </div>
+                                    {/if}
                                     <div class="text-xs text-muted-foreground">
                                         {row.kategori_nama}
                                     </div>
@@ -667,6 +676,13 @@
                             <p class="text-sm leading-snug font-semibold">
                                 {row.nama}
                             </p>
+                            {#if row.kode}
+                                <p
+                                    class="font-mono text-xs text-muted-foreground"
+                                >
+                                    {row.kode}
+                                </p>
+                            {/if}
                             <p class="text-xs text-muted-foreground">
                                 {row.kategori_nama}
                             </p>
@@ -758,7 +774,19 @@
                             />
                             <InputError message={errors.nama} />
                         </div>
-
+                        <div class="grid gap-2 sm:col-span-2">
+                            <Label for="habis-pakai-kode">Kode Barang</Label>
+                            <Input
+                                id="habis-pakai-kode"
+                                name="kode"
+                                value={editing?.kode ?? ""}
+                                maxlength={50}
+                                autocomplete="off"
+                                class="font-mono"
+                                placeholder="Opsional, contoh: 405.18.00001.2026"
+                            />
+                            <InputError message={errors.kode} />
+                        </div>
                         <div class="grid gap-2">
                             <Label for="habis-pakai-kategori">Kategori</Label>
                             <Select

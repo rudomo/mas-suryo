@@ -60,6 +60,7 @@ class HabisPakaiController extends Controller
 
                 $qb->where(function ($w) use ($like) {
                     $w->where('nama', 'like', $like)
+                        ->orWhere('kode', 'like', $like)
                         ->orWhere('satuan', 'like', $like)
                         ->orWhere('lokasi_simpan', 'like', $like)
                         ->orWhereHas('kategoriBarang', fn ($k) => $k->where('nama', 'like', $like));
@@ -79,6 +80,7 @@ class HabisPakaiController extends Controller
             'barangs' => [
                 'data' => $paginator->getCollection()->map(fn (BarangHabisPakai $barang) => [
                     'id' => $barang->id,
+                    'kode' => $barang->kode,
                     'nama' => $barang->nama,
                     'satuan' => $barang->satuan,
                     'jumlah' => (float) $barang->jumlah,
