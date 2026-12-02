@@ -9,6 +9,8 @@
     } from "@/components/ui/dropdown-menu";
     import UserMenuContent from "@/components/UserMenuContent.svelte";
 
+    let { showSettings = true }: { showSettings?: boolean } = $props();
+
     const user = $derived(page.props.auth.user);
 </script>
 
@@ -34,7 +36,7 @@
             sideOffset={8}
             class="w-56 rounded-2xl p-0 py-1.5 shadow-xl"
         >
-            <UserMenuContent {user} />
+            <UserMenuContent {user} {showSettings} />
         </DropdownMenuContent>
     </DropdownMenu>
 {/if}

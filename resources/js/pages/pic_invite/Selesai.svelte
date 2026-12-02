@@ -6,7 +6,9 @@
 </script>
 
 <script lang="ts">
+    import KeycloakController from "@/actions/App/Http/Controllers/Auth/KeycloakController";
     import AppHead from "@/components/AppHead.svelte";
+    import { Button } from "@/components/ui/button";
 
     let {
         hasil,
@@ -25,8 +27,16 @@
         <p class="text-sm text-muted-foreground">
             Anda telah terdaftar sebagai PIC untuk
             <span class="font-medium text-foreground">{perangkatDaerah}</span>.
-            Anda dapat menutup halaman ini.
         </p>
+        <div class="pt-3">
+            <Button
+                href={KeycloakController.redirect.url()}
+                class="w-full"
+                data-test="invite-done-login-button"
+            >
+                Masuk untuk melihat BAST
+            </Button>
+        </div>
     {:else}
         <p class="text-base font-semibold">Undangan dibatalkan</p>
         <p class="text-sm text-muted-foreground">

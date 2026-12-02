@@ -67,4 +67,11 @@ class User extends Authenticatable
     {
         return $this->hasMany(Pic::class);
     }
+    /** Match an account to Keycloak claims: keycloak_id, then a verified email, then the NIP. */
+    public static function matchKeycloak(array $claims): ?self
+    {
+        return static::where('keycloak_id', $claims['sub'])->first()
+            ?? ($claims['email_verified'] ? static::where('email', $claims['email'])->first() : null)
+            ?? ($claims['nip'] ? static::where('nip', $claims['nip'])->first() : null);
+    }
 }

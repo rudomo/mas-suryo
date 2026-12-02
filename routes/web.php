@@ -13,6 +13,7 @@ use App\Http\Controllers\PerangkatDaerah\PerangkatDaerahController;
 use App\Http\Controllers\Master\PrintLabelController;
 use App\Http\Controllers\Pic\PicController;
 use App\Http\Controllers\Pic\PicInviteController;
+use App\Http\Controllers\Pic\PicPortalController;
 
 Route::inertia('/', 'Welcome')->name('home');
 
@@ -28,9 +29,17 @@ Route::get('undangan-pic-selesai', [PublicPicInviteController::class, 'selesai']
 
 // The one redirect URI registered in the Keycloak client.
 Route::get('auth/keycloak/callback', [KeycloakController::class, 'callback'])->name('keycloak.callback');
+
+// Normal login through Kisara, and the PIC portal.
+Route::get('masuk/kisara', [KeycloakController::class, 'redirect'])
+    ->middleware('guest')
+    ->name('kisara.redirect');
+Route::get('pic', [PicPortalController::class, 'index'])
+    ->middleware(['auth', 'role:pic'])
+    ->name('pic_portal.index');
 //Public end
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
 
     Route::prefix('master')->name('master.')->group(function () {

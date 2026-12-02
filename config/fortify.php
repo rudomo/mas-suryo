@@ -143,8 +143,9 @@ return [
     */
 
     'features' => [
-        Features::registration(),
-        Features::resetPasswords(),
+         // Registration and password reset are off: accounts come from Kisara (Keycloak).
+        // Features::registration(),
+        // Features::resetPasswords(),
     ],
 
 ];

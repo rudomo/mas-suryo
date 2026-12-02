@@ -1,35 +1,35 @@
 <script module lang="ts">
     export const layout = {
-        title: 'Log in to your account',
-        description: 'Enter your email and password below to log in',
+        title: "Masuk",
+        description: "Masuk menggunakan akun Kisara ASN Ponorogo",
     };
 </script>
 
 <script lang="ts">
-    import { Form } from '@inertiajs/svelte';
-    import AppHead from '@/components/AppHead.svelte';
-    import InputError from '@/components/InputError.svelte';
-    import PasswordInput from '@/components/PasswordInput.svelte';
-    import TextLink from '@/components/TextLink.svelte';
-    import { Button } from '@/components/ui/button';
-    import { Checkbox } from '@/components/ui/checkbox';
-    import { Input } from '@/components/ui/input';
-    import { Label } from '@/components/ui/label';
-    import { Spinner } from '@/components/ui/spinner';
-    import { register } from '@/routes';
-    import { store } from '@/routes/login';
-    import { request } from '@/routes/password';
+    import { Form } from "@inertiajs/svelte";
+    import KeycloakController from "@/actions/App/Http/Controllers/Auth/KeycloakController";
+    import AppHead from "@/components/AppHead.svelte";
+    import InputError from "@/components/InputError.svelte";
+    import PasswordInput from "@/components/PasswordInput.svelte";
+    import { Button } from "@/components/ui/button";
+    import { Checkbox } from "@/components/ui/checkbox";
+    import { Input } from "@/components/ui/input";
+    import { Label } from "@/components/ui/label";
+    import { Spinner } from "@/components/ui/spinner";
+    import { store } from "@/routes/login";
 
     let {
-        status = '',
-        canResetPassword,
+        passwordLogin = false,
+        status = "",
+        error = "",
     }: {
+        passwordLogin?: boolean;
         status?: string;
-        canResetPassword: boolean;
+        error?: string;
     } = $props();
 </script>
 
-<AppHead title="Log in" />
+<AppHead title="Masuk" />
 
 {#if status}
     <div class="mb-4 text-center text-sm font-medium text-green-600">
@@ -37,67 +37,77 @@
     </div>
 {/if}
 
+{#if error}
+    <p
+        class="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-center text-sm text-destructive"
+    >
+        {error}
+    </p>
+{/if}
 
-<Form
-    {...store.form()}
-    resetOnSuccess={['password']}
-    class="flex flex-col gap-6"
+<Button
+    href={KeycloakController.redirect.url()}
+    class="h-auto w-full whitespace-normal py-2.5"
+    data-test="kisara-login-button"
 >
-    {#snippet children({ errors, processing })}
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    required
-                    autocomplete="email"
-                    placeholder="email@example.com"
-                />
-                <InputError message={errors.email} />
-            </div>
+    Masuk dengan akun Kisara ASN Ponorogo
+</Button>
 
-            <div class="grid gap-2">
-                <div class="flex items-center justify-between">
-                    <Label for="password">Password</Label>
-                    {#if canResetPassword}
-                        <TextLink href={request()} class="text-sm">
-                            Forgot your password?
-                        </TextLink>
-                    {/if}
+{#if passwordLogin}
+    <div class="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+        <div class="h-px flex-1 bg-border"></div>
+        <span>atau dengan password (mode darurat)</span>
+        <div class="h-px flex-1 bg-border"></div>
+    </div>
+
+    <Form
+        {...store.form()}
+        resetOnSuccess={["password"]}
+        class="flex flex-col gap-6"
+    >
+        {#snippet children({ errors, processing })}
+            <div class="grid gap-6">
+                <div class="grid gap-2">
+                    <Label for="email">Email</Label>
+                    <Input
+                        id="email"
+                        type="email"
+                        name="email"
+                        required
+                        autocomplete="email"
+                        placeholder="email@example.com"
+                    />
+                    <InputError message={errors.email} />
                 </div>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    required
-                    autocomplete="current-password"
-                    placeholder="Password"
-                />
-                <InputError message={errors.password} />
-            </div>
 
-            <div class="flex items-center justify-between">
+                <div class="grid gap-2">
+                    <Label for="password">Password</Label>
+                    <PasswordInput
+                        id="password"
+                        name="password"
+                        required
+                        autocomplete="current-password"
+                        placeholder="Password"
+                    />
+                    <InputError message={errors.password} />
+                </div>
+
                 <Label for="remember" class="flex items-center space-x-3">
                     <Checkbox id="remember" name="remember" />
-                    <span>Remember me</span>
+                    <span>Ingat saya</span>
                 </Label>
+
+                <Button
+                    type="submit"
+                    variant="outline"
+                    class="w-full"
+                    disabled={processing}
+                    data-test="login-button"
+                >
+                    {#if processing}<Spinner />{/if}
+                    Masuk
+                </Button>
             </div>
-
-            <Button
-                type="submit"
-                class="mt-4 w-full"
-                disabled={processing}
-                data-test="login-button"
-            >
-                {#if processing}<Spinner />{/if}
-                Log in
-            </Button>
-        </div>
-
-        <div class="text-center text-sm text-muted-foreground">
-            Don't have an account?
-            <TextLink href={register()}>Sign up</TextLink>
-        </div>
-    {/snippet}
-</Form>
+        {/snippet}
+    </Form>
+{/if}

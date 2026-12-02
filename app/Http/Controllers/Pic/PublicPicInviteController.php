@@ -266,8 +266,6 @@ class PublicPicInviteController extends Controller
     /** keycloak_id first, then a verified email, then the NIP (users.nip is unique). */
     private function matchUser(array $claims): ?User
     {
-        return User::where('keycloak_id', $claims['sub'])->first()
-            ?? ($claims['email_verified'] ? User::where('email', $claims['email'])->first() : null)
-            ?? ($claims['nip'] ? User::where('nip', $claims['nip'])->first() : null);
+        return User::matchKeycloak($claims);
     }
 }

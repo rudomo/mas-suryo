@@ -15,8 +15,10 @@
 
     let {
         user,
+        showSettings = true,
     }: {
         user: User;
+        showSettings?: boolean;
     } = $props();
 
     // Position/jabatan when the user has one, otherwise the email.
@@ -45,14 +47,16 @@
 </DropdownMenuLabel>
 <DropdownMenuSeparator />
 <DropdownMenuGroup class="p-1.5">
-    <DropdownMenuItem class="rounded-xl px-3 py-2 text-xs font-semibold">
-        {#snippet child({ props })}
-            <Link {...props} href={toUrl(edit())} prefetch>
-                <Settings />
-                Settings
-            </Link>
-        {/snippet}
-    </DropdownMenuItem>
+    {#if showSettings}
+        <DropdownMenuItem class="rounded-xl px-3 py-2 text-xs font-semibold">
+            {#snippet child({ props })}
+                <Link {...props} href={toUrl(edit())} prefetch>
+                    <Settings />
+                    Settings
+                </Link>
+            {/snippet}
+        </DropdownMenuItem>
+    {/if}
     <DropdownMenuItem
         variant="destructive"
         class="rounded-xl px-3 py-2 text-xs font-bold"

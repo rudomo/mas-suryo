@@ -5,6 +5,7 @@ import SettingsLayout from '@/layouts/settings/Layout.svelte';
 import { initializeFlashToast } from '@/lib/flash-toast';
 import { initializeTheme } from '@/lib/theme.svelte';
 import PicInviteLayout from '@/layouts/PicInviteLayout.svelte';
+import PicPortalLayout from '@/layouts/PicPortalLayout.svelte';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -16,6 +17,8 @@ void createInertiaApp({
                 return null;
             case name === 'master/PrintLabelSheet':
                 return null;
+            case name.startsWith('pic_portal/'):
+                return PicPortalLayout;
             case name.startsWith('pic_invite/'):
                 return PicInviteLayout;
             case name.startsWith('auth/'):
