@@ -55,7 +55,23 @@
         TableRow,
     } from "@/components/ui/table";
     import { can } from "@/lib/can";
+    import MessageCircle from "@lucide/svelte/icons/message-circle";
     import { index as inviteIndex } from "@/routes/perangkat_daerah/pic_invite";
+
+    /** Digits for wa.me: strips spaces, dashes and +; a leading 0 becomes 62. Null when too short. */
+    function waNumber(telp: string | null): string | null {
+        if (!telp) {
+            return null;
+        }
+
+        let digits = telp.replace(/\D/g, "");
+
+        if (digits.startsWith("0")) {
+            digits = "62" + digits.slice(1);
+        }
+
+        return digits.length >= 8 ? digits : null;
+    }
 
     type SortKey = "nama" | "telp" | "jabatan" | "perangkat_daerah";
     type Row = {
@@ -424,7 +440,23 @@
                             </div>
                         </TableCell>
                         <TableCell class="font-mono text-xs">
-                            {row.telp ?? "-"}
+                            {@const wa = waNumber(row.telp)}
+                            {#if wa}
+                                <a
+                                    href="https://wa.me/{wa}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1.5 hover:underline"
+                                    aria-label="Buka WhatsApp {row.telp}"
+                                >
+                                    <MessageCircle
+                                        class="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                    />
+                                    {row.telp}
+                                </a>
+                            {:else}
+                                {row.telp ?? "-"}
+                            {/if}
                         </TableCell>
                         <TableCell class="whitespace-normal">
                             {row.jabatan ?? "-"}
@@ -497,7 +529,24 @@
                         <div class="flex flex-col gap-1">
                             <dt class="text-muted-foreground">Nomor Telp</dt>
                             <dd class="font-mono font-medium">
-                                {row.telp ?? "-"}
+                                {#if waNumber(row.telp)}
+                                    <a
+                                        href="https://wa.me/{waNumber(
+                                            row.telp,
+                                        )}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="inline-flex items-center gap-1.5 hover:underline"
+                                        aria-label="Buka WhatsApp {row.telp}"
+                                    >
+                                        <MessageCircle
+                                            class="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                        />
+                                        {row.telp}
+                                    </a>
+                                {:else}
+                                    {row.telp ?? "-"}
+                                {/if}
                             </dd>
                         </div>
                         <div class="flex flex-col gap-1">

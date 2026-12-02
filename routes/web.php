@@ -2,7 +2,8 @@
 
 
 use Illuminate\Support\Facades\Route;
-use Laravel\Socialite\Facades\Socialite;
+use App\Http\Controllers\Auth\KeycloakController;
+use App\Http\Controllers\Pic\PublicPicInviteController;
 use App\Http\Controllers\Gudang\HabisPakaiController;
 use App\Http\Controllers\Gudang\PerangkatController;
 use App\Http\Controllers\Log\StokMutasiController;
@@ -15,27 +16,19 @@ use App\Http\Controllers\Pic\PicInviteController;
 
 Route::inertia('/', 'Welcome')->name('home');
 
-// TEMPORARY: remove after checking the Keycloak claim names.
-Route::get('debug/keycloak', function () {
-    abort_unless(app()->isLocal(), 404);
-
-    return Socialite::driver('keycloak')->scopes(['openid', 'profile', 'email'])->redirect();
+// Public PIC invitation flow (no login; the person authenticates through Keycloak).
+Route::prefix('undangan-pic')->name('pic_invite.')->middleware('throttle:30,1')->group(function () {
+    Route::get('{key}', [PublicPicInviteController::class, 'show'])->name('show');
+    Route::get('{key}/masuk', [PublicPicInviteController::class, 'masuk'])->name('masuk');
+    Route::get('{key}/konfirmasi', [PublicPicInviteController::class, 'konfirmasi'])->name('konfirmasi');
+    Route::post('{key}/setuju', [PublicPicInviteController::class, 'setuju'])->name('setuju');
+    Route::post('{key}/batal', [PublicPicInviteController::class, 'batal'])->name('batal');
 });
+Route::get('undangan-pic-selesai', [PublicPicInviteController::class, 'selesai'])->name('pic_invite.selesai');
 
-Route::get('auth/keycloak/callback', function () {
-    abort_unless(app()->isLocal(), 404);
-
-    $user = Socialite::driver('keycloak')->user();
-
-    return response()->json([
-        'mapped' => [
-            'id' => $user->getId(),
-            'name' => $user->getName(),
-            'email' => $user->getEmail(),
-        ],
-        'raw' => $user->getRaw(),
-    ]);
-});
+// The one redirect URI registered in the Keycloak client.
+Route::get('auth/keycloak/callback', [KeycloakController::class, 'callback'])->name('keycloak.callback');
+//Public end
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');

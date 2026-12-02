@@ -11,7 +11,7 @@ class Pic extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['perangkat_daerah_id', 'user_id', 'nama', 'nip', 'telp', 'jabatan'];
+    protected $fillable = ['perangkat_daerah_id', 'user_id', 'nip', 'telp', 'jabatan', 'unit'];
 
     public function perangkatDaerah(): BelongsTo
     {
