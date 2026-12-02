@@ -17,7 +17,7 @@ class PicController extends Controller
 
     /** Sort key => column. */
     private const SORTS = [
-        'nama' => 'pics.nama',
+        'nama' => 'users.name',
         'telp' => 'pics.telp',
         'jabatan' => 'pics.jabatan',
         'perangkat_daerah' => 'perangkat_daerahs.nama',
@@ -47,9 +47,11 @@ class PicController extends Controller
         $paginator = Pic::query()
             ->select(
                 'pics.*',
+                'users.name as nama',
                 'perangkat_daerahs.nama as perangkat_daerah_nama',
                 'perangkat_daerahs.kode_perangkat_daerah as perangkat_daerah_kode',
             )
+            ->leftJoin('users', 'users.id', '=', 'pics.user_id')
             ->leftJoin('perangkat_daerahs', 'perangkat_daerahs.id', '=', 'pics.perangkat_daerah_id')
             ->withExists('basts as punya_bast')
             ->when($pdId > 0, fn ($qb) => $qb->where('pics.perangkat_daerah_id', $pdId))
@@ -57,7 +59,7 @@ class PicController extends Controller
                 $like = '%'.addcslashes($q, '%_\\').'%';
 
                 $qb->where(function ($w) use ($like) {
-                    $w->where('pics.nama', 'like', $like)
+                    $w->where('users.name', 'like', $like)
                         ->orWhere('pics.nip', 'like', $like)
                         ->orWhere('pics.telp', 'like', $like)
                         ->orWhere('pics.jabatan', 'like', $like)
@@ -97,25 +99,17 @@ class PicController extends Controller
                 'nama' => $pd->nama,
                 'kode' => $pd->kode_perangkat_daerah,
             ])->values(),
-            // From the Perangkat Daerah page ("Tambah PIC"): open the create dialog on load.
-            'tambah' => $request->boolean('tambah'),
+            // From the Perangkat Daerah page ("Undang PIC"): open the invite dialog on load.
+            'undang' => $request->boolean('undang'),
         ]);
     }
 
-    public function store(PicRequest $request): RedirectResponse
-    {
-        Pic::create($request->validated());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'PIC ditambahkan.']);
-
-        return back();
-    }
-
+    /** Transfer: only the perangkat daerah can be changed here. */
     public function update(PicRequest $request, Pic $pic): RedirectResponse
     {
         $pic->update($request->validated());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'PIC diperbarui.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Perangkat daerah PIC diperbarui.']);
 
         return back();
     }

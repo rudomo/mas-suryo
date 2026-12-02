@@ -61,6 +61,8 @@ class RolesAndPermissionsSeeder extends Seeder
         $teknisi = Role::firstOrCreate(['name' => 'teknisi', 'guard_name' => 'web']);
         $teknisi->syncPermissions(self::TEKNISI_PERMISSIONS);
 
+        Role::firstOrCreate(['name' => 'pic', 'guard_name' => 'web']);
+
         if ($user = User::first()) {
             $user->assignRole($admin);
         }

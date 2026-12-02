@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Event;
+use SocialiteProviders\Keycloak\Provider as KeycloakProvider;
+use SocialiteProviders\Manager\SocialiteWasCalled;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -27,6 +30,10 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         // Admin bypasses all permission checks; null defers to normal checks for other roles.
         Gate::before(fn ($user) => $user->hasRole('admin') ? true : null);
+
+        Event::listen(function (SocialiteWasCalled $event) {
+            $event->extendSocialite('keycloak', KeycloakProvider::class);
+        });
     }
 
     /**

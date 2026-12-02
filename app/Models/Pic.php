@@ -11,11 +11,16 @@ class Pic extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['perangkat_daerah_id', 'nama', 'nip', 'telp', 'jabatan'];
+    protected $fillable = ['perangkat_daerah_id', 'user_id', 'nama', 'nip', 'telp', 'jabatan'];
 
     public function perangkatDaerah(): BelongsTo
     {
         return $this->belongsTo(PerangkatDaerah::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function basts(): HasMany

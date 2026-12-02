@@ -1,5 +1,8 @@
 <?php
 
+
+use Illuminate\Support\Facades\Route;
+use Laravel\Socialite\Facades\Socialite;
 use App\Http\Controllers\Gudang\HabisPakaiController;
 use App\Http\Controllers\Gudang\PerangkatController;
 use App\Http\Controllers\Log\StokMutasiController;
@@ -8,9 +11,31 @@ use App\Http\Controllers\Master\KondisiController;
 use App\Http\Controllers\PerangkatDaerah\PerangkatDaerahController;
 use App\Http\Controllers\Master\PrintLabelController;
 use App\Http\Controllers\Pic\PicController;
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Pic\PicInviteController;
 
 Route::inertia('/', 'Welcome')->name('home');
+
+// TEMPORARY: remove after checking the Keycloak claim names.
+Route::get('debug/keycloak', function () {
+    abort_unless(app()->isLocal(), 404);
+
+    return Socialite::driver('keycloak')->scopes(['openid', 'profile', 'email'])->redirect();
+});
+
+Route::get('auth/keycloak/callback', function () {
+    abort_unless(app()->isLocal(), 404);
+
+    $user = Socialite::driver('keycloak')->user();
+
+    return response()->json([
+        'mapped' => [
+            'id' => $user->getId(),
+            'name' => $user->getName(),
+            'email' => $user->getEmail(),
+        ],
+        'raw' => $user->getRaw(),
+    ]);
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
@@ -107,15 +132,32 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/', [PicController::class, 'index'])
                 ->middleware('permission:pic.view')
                 ->name('index');
-            Route::post('/', [PicController::class, 'store'])
-                ->middleware('permission:pic.create')
-                ->name('store');
             Route::put('{pic}', [PicController::class, 'update'])
                 ->middleware('permission:pic.update')
                 ->name('update');
             Route::delete('{pic}', [PicController::class, 'destroy'])
                 ->middleware('permission:pic.delete')
                 ->name('destroy');
+        });
+        Route::prefix('undangan-pic')->name('pic_invite.')->group(function () {
+            Route::get('/', [PicInviteController::class, 'index'])
+                ->middleware('permission:pic.invite')
+                ->name('index');
+            Route::post('/', [PicInviteController::class, 'store'])
+                ->middleware('permission:pic.invite')
+                ->name('store');
+            Route::put('{invite}', [PicInviteController::class, 'update'])
+                ->middleware('permission:pic.invite')
+                ->name('update');
+            Route::post('{invite}/perpanjang', [PicInviteController::class, 'extend'])
+                ->middleware('permission:pic.invite')
+                ->name('extend');
+            Route::post('{invite}/terbit-ulang', [PicInviteController::class, 'reissue'])
+                ->middleware('permission:pic.invite')
+                ->name('reissue');
+            Route::post('{invite}/cabut', [PicInviteController::class, 'revoke'])
+                ->middleware('permission:pic.revoke_invite')
+                ->name('revoke');
         });
     });
 });

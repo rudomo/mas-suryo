@@ -25,8 +25,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password','nip','jabatan'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Fillable(['name', 'email', 'password', 'nip', 'jabatan', 'keycloak_id'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'keycloak_id'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -61,5 +61,10 @@ class User extends Authenticatable
     public function stokMutasis(): HasMany
     {
         return $this->hasMany(StokMutasi::class);
+    }
+
+    public function pics(): HasMany
+    {
+        return $this->hasMany(Pic::class);
     }
 }
