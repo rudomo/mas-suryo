@@ -25,8 +25,9 @@
 
 <AppHead title="BAST Saya" />
 
-<div class="space-y-5">
-    <section class="rounded-2xl border bg-card p-4 shadow-xs">
+<div class="space-y-2">
+    <h2 class="text-sm font-semibold">Penanggung jawab perangkat di</h2>
+    <section class="rounded-xl border bg-card p-3.5 shadow-xs mb-4">
         <h1 class="text-lg font-semibold">{akun.name}</h1>
         <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
             <div class="flex flex-col gap-0.5">
@@ -44,19 +45,13 @@
         </dl>
     </section>
 
-    <section class="space-y-2">
+    <section class="space-y-2 mb-4">
         <h2 class="text-sm font-semibold">Penanggung jawab perangkat di</h2>
         {#each pics as pic (pic.id)}
-            <div class="rounded-2xl border bg-card p-3.5 text-sm shadow-xs">
+            <div class="rounded-xl border bg-card p-3.5 text-sm shadow-xs">
                 <p class="leading-snug font-semibold">
                     {pic.perangkat_daerah_nama ?? "-"}
                 </p>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    {pic.jabatan ?? "-"}{pic.unit ? ` · ${pic.unit}` : ""}
-                </p>
-                {#if pic.telp}
-                    <p class="mt-1 font-mono text-xs">{pic.telp}</p>
-                {/if}
             </div>
         {:else}
             <p
