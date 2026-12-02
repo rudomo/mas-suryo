@@ -26,6 +26,8 @@
     import AppHead from "@/components/AppHead.svelte";
     import DataPagination from "@/components/DataPagination.svelte";
     import InputError from "@/components/InputError.svelte";
+    import InviteCreateDialog from "@/components/InviteCreateDialog.svelte";
+    import InviteLinkDialog from "@/components/InviteLinkDialog.svelte";
     import SearchableSelect from "@/components/SearchableSelect.svelte";
     import { Button } from "@/components/ui/button";
     import {
@@ -53,6 +55,7 @@
         TableRow,
     } from "@/components/ui/table";
     import { can } from "@/lib/can";
+    import { index as inviteIndex } from "@/routes/perangkat_daerah/pic_invite";
 
     type SortKey = "nama" | "telp" | "jabatan" | "perangkat_daerah";
     type Row = {
@@ -72,7 +75,7 @@
         pics,
         filters,
         perangkatDaerahs,
-        tambah,
+        undang,
     }: {
         pics: {
             data: Row[];
@@ -87,10 +90,10 @@
             perangkat_daerah: string;
         };
         perangkatDaerahs: PdOption[];
-        tambah: boolean;
+        undang: boolean;
     } = $props();
 
-    const canCreate = $derived(can("pic.create"));
+    const canInvite = $derived(can("pic.invite"));
     const canUpdate = $derived(can("pic.update"));
     const canDelete = $derived(can("pic.delete"));
     const hasRowActions = $derived(canUpdate || canDelete);
@@ -188,17 +191,14 @@
             : "Belum ada PIC terdaftar.",
     );
 
-    /* ---------- add / edit dialog ---------- */
-    // "Tambah PIC" from the Perangkat Daerah page opens the dialog with that PD preselected.
-    let formPd = $state(tambah ? filters.perangkat_daerah : "");
-    let formOpen = $state(tambah && can("pic.create"));
-    let editing = $state<Row | null>(null);
+    /* ---------- invite dialog ---------- */
+    // "Undang PIC" from the Perangkat Daerah page opens it with that PD preselected.
+    let inviteOpen = $state(undang && can("pic.invite"));
 
-    function openCreate() {
-        editing = null;
-        formPd = pdFilter;
-        formOpen = true;
-    }
+    /* ---------- edit (transfer) dialog ---------- */
+    let formOpen = $state(false);
+    let editing = $state<Row | null>(null);
+    let formPd = $state("");
 
     function openEdit(row: Row) {
         editing = row;
@@ -221,7 +221,7 @@
         <div class="leading-snug font-semibold">{row.nama}</div>
     {:else}
         <div class="leading-snug text-muted-foreground italic">
-            (Menunggu Konfirmasi PIC)
+            (Tanpa akun)
         </div>
     {/if}
     <div class="font-mono text-xs text-muted-foreground">
@@ -295,11 +295,22 @@
                 Penanggung jawab perangkat di setiap perangkat daerah.
             </p>
         </div>
-        {#if canCreate}
-            <Button onclick={openCreate} data-test="add-pic-button">
-                <Plus />
-                Tambah PIC
-            </Button>
+        {#if canInvite}
+            <div class="flex flex-wrap gap-2">
+                <Button
+                    variant="outline"
+                    onclick={() => router.get(inviteIndex().url)}
+                >
+                    Data Undangan
+                </Button>
+                <Button
+                    onclick={() => (inviteOpen = true)}
+                    data-test="add-pic-button"
+                >
+                    <Plus />
+                    Buat Undangan
+                </Button>
+            </div>
         {/if}
     </div>
 
@@ -460,7 +471,7 @@
                                 <p
                                     class="text-sm leading-snug text-muted-foreground italic"
                                 >
-                                    (Menunggu Konfirmasi PIC)
+                                    (Tanpa akun)
                                 </p>
                             {/if}
                             <p class="font-mono text-xs text-muted-foreground">
@@ -508,120 +519,79 @@
     <DataPagination total={pics.total} bind:page bind:perPage />
 </div>
 
-<!-- Add / edit dialog -->
+<!-- Invite dialogs (shared with the Data Undangan page) -->
+<InviteCreateDialog
+    bind:open={inviteOpen}
+    {perangkatDaerahs}
+    initialPd={pdFilter}
+/>
+<InviteLinkDialog />
+
+<!-- Edit (transfer) dialog -->
 <Dialog bind:open={formOpen}>
     <DialogContent class="sm:max-w-lg">
         <DialogHeader>
-            <DialogTitle>
-                {editing ? "Edit PIC" : "Tambah PIC"}
-            </DialogTitle>
+            <DialogTitle>Edit PIC</DialogTitle>
             <DialogDescription>
-                {editing
-                    ? "Ubah data PIC atau pindahkan ke perangkat daerah lain."
-                    : "Tambahkan penanggung jawab perangkat daerah."}
+                Pindahkan PIC ke perangkat daerah lain. Nama, NIP, jabatan dan
+                nomor telp berasal dari akun Kisara dan tidak diubah di sini.
             </DialogDescription>
         </DialogHeader>
 
-        {#key editing?.id ?? "new"}
-            <Form
-                {...editing
-                    ? PicController.update.form(editing.id)
-                    : PicController.store.form()}
-                class="space-y-4"
-                options={{ preserveScroll: true }}
-                onSuccess={() => (formOpen = false)}
-            >
-                {#snippet children({ errors, processing })}
-                    <div class="grid gap-2">
-                        <Label for="pic-pd">Perangkat Daerah</Label>
-                        <SearchableSelect
-                            id="pic-pd"
-                            name="perangkat_daerah_id"
-                            bind:value={formPd}
-                            options={pdOptions}
-                            placeholder="Cari perangkat daerah…"
-                            required
-                        />
-                        <InputError message={errors.perangkat_daerah_id} />
-                    </div>
-
-                    <div class="grid gap-2">
-                        <Label for="pic-nama">Nama</Label>
-                        <Input
-                            id="pic-nama"
-                            name="nama"
-                            value={editing?.nama ?? ""}
-                            maxlength={150}
-                            autocomplete="off"
-                            placeholder="Opsional"
-                        />
-                        <p class="text-xs text-muted-foreground">
-                            Boleh dikosongkan. Nama PIC nantinya diambil dari
-                            akun Keycloak.
-                        </p>
-                        <InputError message={errors.nama} />
-                    </div>
-
-                    <div class="grid gap-2 sm:grid-cols-2 sm:gap-3">
-                        <div class="grid gap-2">
-                            <Label for="pic-nip">NIP</Label>
-                            <Input
-                                id="pic-nip"
-                                name="nip"
-                                value={editing?.nip ?? ""}
-                                maxlength={30}
-                                autocomplete="off"
-                                class="font-mono"
-                            />
-                            <InputError message={errors.nip} />
+        {#if editing}
+            {@const target = editing}
+            {#key target.id}
+                <Form
+                    {...PicController.update.form(target.id)}
+                    class="space-y-4"
+                    options={{ preserveScroll: true }}
+                    onSuccess={() => (formOpen = false)}
+                >
+                    {#snippet children({ errors, processing })}
+                        <div class="rounded-xl border bg-muted/40 p-3 text-sm">
+                            <div class="font-semibold">
+                                {target.nama ?? "(Tanpa akun)"}
+                            </div>
+                            <div
+                                class="font-mono text-xs text-muted-foreground"
+                            >
+                                NIP. {target.nip ?? "-"}
+                            </div>
                         </div>
 
                         <div class="grid gap-2">
-                            <Label for="pic-telp">Nomor Telp</Label>
-                            <Input
-                                id="pic-telp"
-                                name="telp"
-                                value={editing?.telp ?? ""}
-                                maxlength={20}
-                                inputmode="tel"
-                                autocomplete="off"
-                                class="font-mono"
+                            <Label for="pic-pd">Perangkat Daerah</Label>
+                            <SearchableSelect
+                                id="pic-pd"
+                                name="perangkat_daerah_id"
+                                bind:value={formPd}
+                                options={pdOptions}
+                                placeholder="Cari perangkat daerah…"
+                                required
                             />
-                            <InputError message={errors.telp} />
+                            <InputError message={errors.perangkat_daerah_id} />
                         </div>
-                    </div>
 
-                    <div class="grid gap-2">
-                        <Label for="pic-jabatan">Jabatan</Label>
-                        <Input
-                            id="pic-jabatan"
-                            name="jabatan"
-                            value={editing?.jabatan ?? ""}
-                            maxlength={150}
-                            autocomplete="off"
-                        />
-                        <InputError message={errors.jabatan} />
-                    </div>
-
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onclick={() => (formOpen = false)}
-                        >
-                            Batal
-                        </Button>
-                        <Button
-                            type="submit"
-                            disabled={processing}
-                            data-test="save-pic-button"
-                        >
-                            Simpan
-                        </Button>
-                    </DialogFooter>
-                {/snippet}
-            </Form>
-        {/key}
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onclick={() => (formOpen = false)}
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={processing}
+                                data-test="save-pic-button"
+                            >
+                                Simpan
+                            </Button>
+                        </DialogFooter>
+                    {/snippet}
+                </Form>
+            {/key}
+        {/if}
     </DialogContent>
 </Dialog>
 
@@ -631,7 +601,7 @@
         <DialogHeader>
             <DialogTitle>Hapus PIC?</DialogTitle>
             <DialogDescription>
-                “{deleting?.nama ?? "PIC tanpa nama"}” akan dihapus. Tindakan
+                “{deleting?.nama ?? "PIC tanpa akun"}” akan dihapus. Tindakan
                 ini tidak dapat dibatalkan.
             </DialogDescription>
         </DialogHeader>

@@ -84,7 +84,7 @@
     const canUpdate = $derived(can("perangkat_daerah.update"));
     const canDelete = $derived(can("perangkat_daerah.delete"));
     const canViewPic = $derived(can("pic.view"));
-    const canAddPic = $derived(can("pic.create"));
+    const canAddPic = $derived(can("pic.invite"));
     const hasRowActions = $derived(
         canUpdate || canDelete || canViewPic || canAddPic,
     );
@@ -236,12 +236,12 @@
                     onSelect={() =>
                         router.get(
                             picIndex({
-                                query: { perangkat_daerah: row.id, tambah: 1 },
+                                query: { perangkat_daerah: row.id, undang: 1 },
                             }).url,
                         )}
                 >
                     <UserPlus />
-                    Tambah PIC
+                    Undang PIC
                 </DropdownMenuItem>
             {/if}
             {#if canUpdate}
