@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Barang;
 use App\Models\Bast;
 use App\Models\DistribusiBarang;
+use App\Models\KategoriBarang;
 use App\Models\Kondisi;
 use App\Models\PerangkatDaerah;
 use Illuminate\Http\Request;
@@ -27,6 +28,10 @@ class PerangkatTerpasangController extends Controller
 
         $sort = in_array($request->input('sort'), self::SORTS, true) ? $request->input('sort') : 'nama';
         $dir = $request->input('dir') === 'desc' ? 'desc' : 'asc';
+        $q = trim((string) $request->input('q', ''));
+        $kategori = $request->integer('kategori') ?: null;
+        $kondisi = $request->integer('kondisi') ?: null;
+        $pd = $request->integer('pd') ?: null;
 
         $query = DistribusiBarang::query()
             ->aktif()
@@ -37,7 +42,36 @@ class PerangkatTerpasangController extends Controller
                 'bastSerah:id,nomor_bast,pic_id,pihak_dua_nama',
                 // The PIC may have been moved away (soft-deleted); the phone is still shown.
                 'bastSerah.pic' => fn ($q) => $q->withTrashed()->select('id', 'telp'),
-            ]);
+            ])
+            ->when($pd, fn ($qb) => $qb->where('distribusi_barangs.perangkat_daerah_id', $pd))
+            ->when($kategori, fn ($qb) => $qb->whereHas(
+                'barang',
+                fn ($b) => $b->where('kategori_barang_id', $kategori),
+            ))
+            ->when($kondisi, fn ($qb) => $qb->whereHas(
+                'barang',
+                fn ($b) => $b->where('kondisi_id', $kondisi),
+            ))
+            ->when($q !== '', function ($qb) use ($q) {
+                $like = '%'.addcslashes($q, '%_\\').'%';
+
+                $qb->where(function ($w) use ($like) {
+                    $w->where('distribusi_barangs.lokasi_penempatan', 'like', $like)
+                        ->orWhereHas('barang', function ($b) use ($like) {
+                            $b->where(function ($x) use ($like) {
+                                $x->where('nama', 'like', $like)
+                                    ->orWhere('serial', 'like', $like)
+                                    ->orWhere('kode', 'like', $like)
+                                    ->orWhereHas('kategoriBarang', fn ($k) => $k->where('nama', 'like', $like));
+                            });
+                        })
+                        ->orWhereHas('perangkatDaerah', function ($p) use ($like) {
+                            $p->where('nama', 'like', $like)
+                                ->orWhere('kode_perangkat_daerah', 'like', $like);
+                        })
+                        ->orWhereHas('bastSerah', fn ($b) => $b->where('pihak_dua_nama', 'like', $like));
+                });
+            });
 
         match ($sort) {
             'nama' => $query->orderBy(
@@ -90,9 +124,23 @@ class PerangkatTerpasangController extends Controller
                 'per_page' => $paginator->perPage(),
             ],
             'filters' => [
+                'q' => $q,
+                'kategori' => $kategori ? (string) $kategori : '',
+                'kondisi' => $kondisi ? (string) $kondisi : '',
+                'pd' => $pd ? (string) $pd : '',
                 'sort' => $sort,
                 'dir' => $dir,
             ],
+            'kategoriOptions' => KategoriBarang::query()
+                ->nonConsumable()
+                ->orderBy('nama')
+                ->get(['id', 'nama', 'icon']),
+            'kondisiOptions' => Kondisi::query()->orderBy('id')->get(['id', 'kondisi']),
+            // Only perangkat daerah that currently hold a device.
+            'pdOptions' => PerangkatDaerah::query()
+                ->whereIn('id', DistribusiBarang::query()->aktif()->select('perangkat_daerah_id'))
+                ->orderBy('nama')
+                ->get(['id', 'nama']),
         ]);
     }
 }

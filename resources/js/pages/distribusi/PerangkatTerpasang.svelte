@@ -15,11 +15,21 @@
     import { router } from "@inertiajs/svelte";
     import ArrowDown from "@lucide/svelte/icons/arrow-down";
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
+    import Funnel from "@lucide/svelte/icons/funnel";
+    import Search from "@lucide/svelte/icons/search";
     import { untrack } from "svelte";
     import AppHead from "@/components/AppHead.svelte";
     import CategoryIcon from "@/components/CategoryIcon.svelte";
     import DataPagination from "@/components/DataPagination.svelte";
     import KondisiBadge from "@/components/KondisiBadge.svelte";
+    import { Button } from "@/components/ui/button";
+    import { Input } from "@/components/ui/input";
+    import {
+        Select,
+        SelectContent,
+        SelectItem,
+        SelectTrigger,
+    } from "@/components/ui/select";
     import {
         Table,
         TableBody,
@@ -49,10 +59,16 @@
         bast_id: number;
         nomor_bast: string;
     };
+    type KategoriOption = { id: number; nama: string; icon: string | null };
+    type KondisiOption = { id: number; kondisi: string };
+    type PdOption = { id: number; nama: string };
 
     let {
         stays,
         filters,
+        kategoriOptions,
+        kondisiOptions,
+        pdOptions,
     }: {
         stays: {
             data: Stay[];
@@ -61,21 +77,45 @@
             per_page: number;
         };
         filters: {
+            q: string;
+            kategori: string;
+            kondisi: string;
+            pd: string;
             sort: SortKey;
             dir: "asc" | "desc";
         };
+        kategoriOptions: KategoriOption[];
+        kondisiOptions: KondisiOption[];
+        pdOptions: PdOption[];
     } = $props();
 
     /* ---------- list: everything is done on the server, the URL holds the state ---------- */
+    let search = $state(filters.q);
+    let kategoriFilter = $state(filters.kategori || "all");
+    let kondisiFilter = $state(filters.kondisi || "all");
+    let pdFilter = $state(filters.pd || "all");
     let sortKey = $state<SortKey>(filters.sort);
     let sortDir = $state<"asc" | "desc">(filters.dir);
     let page = $state(stays.current_page);
     let perPage = $state(stays.per_page);
+    let filtersOpen = $state(false);
     let expandedId = $state<number | null>(null);
+
+    const activeFilterCount = $derived(
+        [kategoriFilter, kondisiFilter, pdFilter].filter((v) => v !== "all")
+            .length,
+    );
+    const hasActiveFilters = $derived(
+        activeFilterCount > 0 || search.trim() !== "",
+    );
 
     function apply() {
         const params: Record<string, string | number> = {};
 
+        if (search.trim() !== "") params.q = search.trim();
+        if (kategoriFilter !== "all") params.kategori = kategoriFilter;
+        if (kondisiFilter !== "all") params.kondisi = kondisiFilter;
+        if (pdFilter !== "all") params.pd = pdFilter;
         if (sortKey !== "nama" || sortDir !== "asc") {
             params.sort = sortKey;
             params.dir = sortDir;
@@ -98,13 +138,29 @@
         }
     });
 
-    // The sort changed: back to page 1 and reload.
+    // A filter, the search or the sort changed: back to page 1 and reload.
     function changed() {
         if (page !== 1) {
             page = 1; // the effect above performs the visit
         } else {
             apply();
         }
+    }
+
+    let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function onSearchInput() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(changed, 300);
+    }
+
+    function resetFilters() {
+        clearTimeout(searchTimer);
+        search = "";
+        kategoriFilter = "all";
+        kondisiFilter = "all";
+        pdFilter = "all";
+        changed();
     }
 
     function toggleSort(key: SortKey) {
@@ -116,6 +172,31 @@
         }
         changed();
     }
+
+    const kategoriLabel = $derived(
+        kategoriFilter === "all"
+            ? "Semua kategori"
+            : (kategoriOptions.find((o) => String(o.id) === kategoriFilter)
+                  ?.nama ?? "Semua kategori"),
+    );
+    const kondisiLabel = $derived(
+        kondisiFilter === "all"
+            ? "Semua kondisi"
+            : (kondisiOptions.find((o) => String(o.id) === kondisiFilter)
+                  ?.kondisi ?? "Semua kondisi"),
+    );
+    const pdLabel = $derived(
+        pdFilter === "all"
+            ? "Semua perangkat daerah"
+            : (pdOptions.find((o) => String(o.id) === pdFilter)?.nama ??
+                  "Semua perangkat daerah"),
+    );
+
+    const emptyText = $derived(
+        hasActiveFilters
+            ? "Tidak ada perangkat yang cocok."
+            : "Belum ada perangkat yang terpasang di perangkat daerah.",
+    );
 
     /* ---------- helpers ---------- */
     const dateFormat = new Intl.DateTimeFormat("id-ID", {
@@ -140,8 +221,6 @@
 
         return digits.length >= 8 ? digits : null;
     }
-
-    const emptyText = "Belum ada perangkat yang terpasang di perangkat daerah.";
 </script>
 
 {#snippet sortLabel(label: string, key: SortKey)}
@@ -188,6 +267,142 @@
         <p class="text-sm text-muted-foreground">
             Perangkat yang sedang berada di perangkat daerah.
         </p>
+    </div>
+
+    <div class="rounded-2xl border bg-card p-3.5 shadow-xs sm:p-4">
+        <div class="flex items-center justify-end gap-2.5">
+            <div class="relative max-w-full flex-1 sm:w-96 sm:flex-initial">
+                <Search
+                    class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                    type="search"
+                    placeholder="Cari perangkat, SN, kode, PD, PIC…"
+                    class="h-8 pl-9 text-xs md:text-xs"
+                    bind:value={search}
+                    oninput={onSearchInput}
+                />
+            </div>
+
+            <Button
+                type="button"
+                variant="outline"
+                class="shrink-0 max-sm:px-2.5"
+                aria-label="Filter"
+                aria-expanded={filtersOpen}
+                aria-controls="terpasang-filter-drawer"
+                onclick={() => (filtersOpen = !filtersOpen)}
+            >
+                <Funnel class="size-4" />
+                <span class="hidden sm:inline"> Filter </span>
+
+                {#if activeFilterCount > 0}
+                    <span
+                        class="ml-0.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none font-bold text-primary-foreground"
+                    >
+                        {activeFilterCount}
+                    </span>
+                {/if}
+            </Button>
+        </div>
+
+        {#if filtersOpen}
+            <div
+                id="terpasang-filter-drawer"
+                class="mt-3 flex flex-col items-stretch gap-2.5 border-t pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end"
+            >
+                <Select
+                    type="single"
+                    value={kategoriFilter}
+                    onValueChange={(v) => {
+                        kategoriFilter = v;
+                        changed();
+                    }}
+                >
+                    <SelectTrigger
+                        size="sm"
+                        class="w-full text-xs font-semibold data-[size=sm]:h-8 data-[size=sm]:rounded-xl sm:w-44"
+                        aria-label="Filter kategori"
+                    >
+                        {kategoriLabel}
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all" label="Semua kategori" />
+                        {#each kategoriOptions as option (option.id)}
+                            <SelectItem
+                                value={String(option.id)}
+                                label={option.nama}
+                            />
+                        {/each}
+                    </SelectContent>
+                </Select>
+
+                <Select
+                    type="single"
+                    value={pdFilter}
+                    onValueChange={(v) => {
+                        pdFilter = v;
+                        changed();
+                    }}
+                >
+                    <SelectTrigger
+                        size="sm"
+                        class="w-full text-xs font-semibold data-[size=sm]:h-8 data-[size=sm]:rounded-xl sm:w-56"
+                        aria-label="Filter perangkat daerah"
+                    >
+                        <span class="truncate">{pdLabel}</span>
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem
+                            value="all"
+                            label="Semua perangkat daerah"
+                        />
+                        {#each pdOptions as option (option.id)}
+                            <SelectItem
+                                value={String(option.id)}
+                                label={option.nama}
+                            />
+                        {/each}
+                    </SelectContent>
+                </Select>
+
+                <Select
+                    type="single"
+                    value={kondisiFilter}
+                    onValueChange={(v) => {
+                        kondisiFilter = v;
+                        changed();
+                    }}
+                >
+                    <SelectTrigger
+                        size="sm"
+                        class="w-full text-xs font-semibold data-[size=sm]:h-8 data-[size=sm]:rounded-xl sm:w-44"
+                        aria-label="Filter kondisi"
+                    >
+                        {kondisiLabel}
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all" label="Semua kondisi" />
+                        {#each kondisiOptions as option (option.id)}
+                            <SelectItem
+                                value={String(option.id)}
+                                label={option.kondisi}
+                            />
+                        {/each}
+                    </SelectContent>
+                </Select>
+
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="shrink-0"
+                    disabled={!hasActiveFilters}
+                    onclick={resetFilters}
+                >
+                    Reset
+                </Button>
+            </div>
+        {/if}
     </div>
 
     <!-- Desktop table -->
