@@ -118,6 +118,9 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::get('perangkat-terpasang', [PerangkatTerpasangController::class, 'index'])
             ->middleware('permission:distribusi.view')
             ->name('terpasang.index');
+        Route::post('perangkat-terpasang', [PerangkatTerpasangController::class, 'store'])
+            ->middleware('permission:distribusi.create')
+            ->name('terpasang.store');
     });
     // ---------------------------------------END
     Route::prefix('log')->name('log.')->group(function () {

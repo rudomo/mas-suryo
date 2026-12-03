@@ -12,6 +12,11 @@ use App\Models\PerangkatDaerah;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Http\Requests\Distribusi\PasangRequest;
+use App\Services\Distribusi\DistribusiException;
+use App\Services\Distribusi\PenyerahanService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 
 class PerangkatTerpasangController extends Controller
 {
@@ -142,5 +147,23 @@ class PerangkatTerpasangController extends Controller
                 ->orderBy('nama')
                 ->get(['id', 'nama']),
         ]);
+    }
+    public function store(PasangRequest $request, PenyerahanService $penyerahan): RedirectResponse
+    {
+        try {
+            $bast = $penyerahan->buat($request->user(), $request->dataForService());
+        } catch (DistribusiException $e) {
+            // Several problems are joined with "\n"; the dialog shows them under one key.
+            throw ValidationException::withMessages([
+                'pasang' => array_values(array_filter(explode("\n", $e->getMessage()))),
+            ]);
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Pemasangan disimpan sebagai draft BAST '.$bast->nomor_bast.'.',
+        ]);
+
+        return back();
     }
 }
