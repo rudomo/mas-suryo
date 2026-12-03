@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Pic;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pic;
+use App\Models\PerangkatDaerah;
 use App\Models\PicInvite;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -11,7 +12,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Socialite\Facades\Socialite;
@@ -188,11 +188,7 @@ class PublicPicInviteController extends Controller
 
     private function mismatch(string $perangkatDaerah, ?string $skpd): bool
     {
-        if ($skpd === null) {
-            return true;
-        }
-
-        return Str::upper(Str::squish($perangkatDaerah)) !== Str::upper(Str::squish($skpd));
+        return ! PerangkatDaerah::namesMatch($perangkatDaerah, $skpd);
     }
 
     /** The person's active PIC placements in OTHER perangkat daerah (outdated after a transfer). */

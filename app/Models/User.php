@@ -25,7 +25,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'nip', 'jabatan', 'keycloak_id'])]
+// #[Fillable(['name', 'email', 'password', 'nip', 'jabatan', 'keycloak_id'])]
+#[Fillable(['name', 'email', 'password', 'nip', 'jabatan', 'keycloak_id', 'keycloak_skpd'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'keycloak_id'])]
 class User extends Authenticatable
 {

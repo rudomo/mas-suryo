@@ -81,6 +81,7 @@ class KeycloakController extends Controller
         // Link the identity and sync profile fields from Kisara.
         $user->keycloak_id = $claims['sub'];
         $user->name = $claims['name'];
+        $user->keycloak_skpd = $claims['skpd'];
 
         if (! User::where('email', $claims['email'])->where('id', '!=', $user->id)->exists()) {
             $user->email = $claims['email'];

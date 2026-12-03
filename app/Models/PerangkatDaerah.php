@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 class PerangkatDaerah extends Model
 {
@@ -15,6 +16,16 @@ class PerangkatDaerah extends Model
     public function pics(): HasMany
     {
         return $this->hasMany(Pic::class);
+    }
+
+    /** Names are compared the same way everywhere: case and extra spaces are ignored. */
+    public static function namesMatch(?string $a, ?string $b): bool
+    {
+        if ($a === null || $b === null) {
+            return false;
+        }
+
+        return Str::upper(Str::squish($a)) === Str::upper(Str::squish($b));
     }
 
     /** Barang yang saat ini berada di PD ini. */
