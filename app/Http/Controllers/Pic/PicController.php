@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Pic;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Pic\PicRequest;
 use App\Models\PerangkatDaerah;
 use App\Models\Pic;
 use Illuminate\Http\RedirectResponse;
@@ -35,6 +34,10 @@ class PicController extends Controller
         $dir = $request->input('dir') === 'desc' ? 'desc' : 'asc';
         $q = trim((string) $request->input('q', ''));
 
+        $status = in_array($request->input('status'), ['aktif', 'nonaktif'], true)
+            ? (string) $request->input('status')
+            : '';
+
         $perangkatDaerahs = PerangkatDaerah::query()
             ->orderBy('nama')
             ->get(['id', 'nama', 'kode_perangkat_daerah']);
@@ -44,7 +47,8 @@ class PicController extends Controller
             $pdId = 0;
         }
 
-        $paginator = Pic::query()
+        // Soft-deleted PICs (no longer in the PD) are included as "nonaktif": the audit history.
+        $paginator = Pic::withTrashed()
             ->select(
                 'pics.*',
                 'users.name as nama',
@@ -55,6 +59,8 @@ class PicController extends Controller
             ->leftJoin('perangkat_daerahs', 'perangkat_daerahs.id', '=', 'pics.perangkat_daerah_id')
             ->withExists('basts as punya_bast')
             ->when($pdId > 0, fn ($qb) => $qb->where('pics.perangkat_daerah_id', $pdId))
+            ->when($status === 'aktif', fn ($qb) => $qb->whereNull('pics.deleted_at'))
+            ->when($status === 'nonaktif', fn ($qb) => $qb->whereNotNull('pics.deleted_at'))
             ->when($q !== '', function ($qb) use ($q) {
                 $like = '%'.addcslashes($q, '%_\\').'%';
 
@@ -67,6 +73,7 @@ class PicController extends Controller
                         ->orWhere('perangkat_daerahs.kode_perangkat_daerah', 'like', $like);
                 });
             })
+            ->orderByRaw('pics.deleted_at is not null') // aktif first, always
             ->orderBy(self::SORTS[$sort], $dir)
             ->orderBy('pics.id')
             ->paginate($perPage);
@@ -82,7 +89,9 @@ class PicController extends Controller
                     'perangkat_daerah_id' => $pic->perangkat_daerah_id,
                     'perangkat_daerah_nama' => $pic->perangkat_daerah_nama,
                     'perangkat_daerah_kode' => $pic->perangkat_daerah_kode,
-                    'can_delete' => ! $pic->punya_bast,
+                    'status' => $pic->trashed() ? 'nonaktif' : 'aktif',
+                    'nonaktif_sejak' => $pic->deleted_at?->toIso8601String(),
+                    'can_delete' => ! $pic->trashed() && ! $pic->punya_bast,
                 ])->values(),
                 'total' => $paginator->total(),
                 'current_page' => $paginator->currentPage(),
@@ -93,6 +102,7 @@ class PicController extends Controller
                 'sort' => $sort,
                 'dir' => $dir,
                 'perangkat_daerah' => $pdId > 0 ? (string) $pdId : '',
+                'status' => $status,
             ],
             'perangkatDaerahs' => $perangkatDaerahs->map(fn (PerangkatDaerah $pd) => [
                 'id' => $pd->id,
@@ -102,16 +112,6 @@ class PicController extends Controller
             // From the Perangkat Daerah page ("Undang PIC"): open the invite dialog on load.
             'undang' => $request->boolean('undang'),
         ]);
-    }
-
-    /** Transfer: only the perangkat daerah can be changed here. */
-    public function update(PicRequest $request, Pic $pic): RedirectResponse
-    {
-        $pic->update($request->validated());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Perangkat daerah PIC diperbarui.']);
-
-        return back();
     }
 
     public function destroy(Pic $pic): RedirectResponse

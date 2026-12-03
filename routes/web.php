@@ -134,9 +134,6 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
             Route::get('/', [PicController::class, 'index'])
                 ->middleware('permission:pic.view')
                 ->name('index');
-            Route::put('{pic}', [PicController::class, 'update'])
-                ->middleware('permission:pic.update')
-                ->name('update');
             Route::delete('{pic}', [PicController::class, 'destroy'])
                 ->middleware('permission:pic.delete')
                 ->name('destroy');

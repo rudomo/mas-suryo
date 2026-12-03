@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -69,12 +70,24 @@ class PublicPicInviteController extends Controller
             return redirect()->route('pic_invite.show', $key);
         }
 
+        $mismatch = $this->mismatch($invite->perangkatDaerah->nama, $claims['skpd']);
+
+        // Only relevant when the PD matches: the person's other placements are outdated.
+        $pindahDari = $mismatch
+            ? []
+            : $this->otherPlacements(User::matchKeycloak($claims), $invite->perangkat_daerah_id)
+                ->map(fn (Pic $pic) => $pic->perangkatDaerah?->nama)
+                ->filter()
+                ->values()
+                ->all();
+
         return Inertia::render('pic_invite/Konfirmasi', [
             'inviteKey' => $key,
             'perangkatDaerah' => $invite->perangkatDaerah->nama,
             'akun' => Arr::only($claims, ['name', 'email', 'nip', 'jabatan', 'unit', 'telp']),
             'skpd' => $claims['skpd'],
-            'mismatch' => $this->mismatch($invite->perangkatDaerah->nama, $claims['skpd']),
+            'mismatch' => $mismatch,
+            'pindahDari' => $pindahDari,
         ]);
     }
 
@@ -87,9 +100,11 @@ class PublicPicInviteController extends Controller
             return redirect()->route('pic_invite.show', $key);
         }
 
-        // A mismatch never blocks, but the person must confirm they belong to this PD.
-        if ($this->mismatch($invite->perangkatDaerah->nama, $claims['skpd']) && ! $request->boolean('confirm_pd')) {
-            return back()->withErrors(['confirm_pd' => 'Centang pernyataan ini untuk melanjutkan.']);
+        // A mismatch blocks Setuju (checked here as well, so a disabled button cannot be bypassed).
+        if ($this->mismatch($invite->perangkatDaerah->nama, $claims['skpd'])) {
+            return back()->withErrors([
+                'setuju' => 'Instansi pada akun Kisara Anda tidak sama dengan instansi undangan ini.',
+            ]);
         }
 
         $outcome = DB::transaction(fn () => $this->accept($invite->id, $claims));
@@ -180,6 +195,20 @@ class PublicPicInviteController extends Controller
         return Str::upper(Str::squish($perangkatDaerah)) !== Str::upper(Str::squish($skpd));
     }
 
+    /** The person's active PIC placements in OTHER perangkat daerah (outdated after a transfer). */
+    private function otherPlacements(?User $user, int $perangkatDaerahId): Collection
+    {
+        if (! $user) {
+            return collect();
+        }
+
+        return Pic::query()
+            ->with(['perangkatDaerah' => fn ($q) => $q->withTrashed()])
+            ->where('user_id', $user->id)
+            ->where('perangkat_daerah_id', '!=', $perangkatDaerahId)
+            ->get();
+    }
+
     /** Runs inside a transaction. Returns the Pic, or an error code from ACCEPT_ERRORS. */
     private function accept(int $inviteId, array $claims): Pic|string
     {
@@ -225,6 +254,11 @@ class PublicPicInviteController extends Controller
         }
 
         $user->save();
+
+        // Transfer: the PD matches Kisara, so placements elsewhere are outdated.
+        // Soft delete keeps them (and their BASTs) as inactive history.
+        $this->otherPlacements($user, $invite->perangkat_daerah_id)
+            ->each(fn (Pic $old) => $old->delete());
 
         $pic = Pic::withTrashed()
             ->where('perangkat_daerah_id', $invite->perangkat_daerah_id)

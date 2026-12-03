@@ -17,7 +17,6 @@
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
     import Ellipsis from "@lucide/svelte/icons/ellipsis";
     import Funnel from "@lucide/svelte/icons/funnel";
-    import Pencil from "@lucide/svelte/icons/pencil";
     import Plus from "@lucide/svelte/icons/plus";
     import Search from "@lucide/svelte/icons/search";
     import Trash from "@lucide/svelte/icons/trash";
@@ -25,7 +24,6 @@
     import PicController from "@/actions/App/Http/Controllers/Pic/PicController";
     import AppHead from "@/components/AppHead.svelte";
     import DataPagination from "@/components/DataPagination.svelte";
-    import InputError from "@/components/InputError.svelte";
     import InviteCreateDialog from "@/components/InviteCreateDialog.svelte";
     import InviteLinkDialog from "@/components/InviteLinkDialog.svelte";
     import SearchableSelect from "@/components/SearchableSelect.svelte";
@@ -45,7 +43,6 @@
         DropdownMenuTrigger,
     } from "@/components/ui/dropdown-menu";
     import { Input } from "@/components/ui/input";
-    import { Label } from "@/components/ui/label";
     import {
         Table,
         TableBody,
@@ -73,7 +70,20 @@
         return digits.length >= 8 ? digits : null;
     }
 
+    function formatTanggal(iso: string | null): string {
+        if (!iso) {
+            return "";
+        }
+
+        return new Date(iso).toLocaleDateString("id-ID", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+        });
+    }
+
     type SortKey = "nama" | "telp" | "jabatan" | "perangkat_daerah";
+    type StatusFilter = "" | "aktif" | "nonaktif";
     type Row = {
         id: number;
         nama: string | null;
@@ -83,6 +93,8 @@
         perangkat_daerah_id: number;
         perangkat_daerah_nama: string | null;
         perangkat_daerah_kode: string | null;
+        status: "aktif" | "nonaktif";
+        nonaktif_sejak: string | null;
         can_delete: boolean;
     };
     type PdOption = { id: number; nama: string; kode: string | null };
@@ -104,15 +116,15 @@
             sort: SortKey;
             dir: "asc" | "desc";
             perangkat_daerah: string;
+            status: StatusFilter;
         };
         perangkatDaerahs: PdOption[];
         undang: boolean;
     } = $props();
 
     const canInvite = $derived(can("pic.invite"));
-    const canUpdate = $derived(can("pic.update"));
     const canDelete = $derived(can("pic.delete"));
-    const hasRowActions = $derived(canUpdate || canDelete);
+    const hasRowActions = $derived(canDelete);
 
     const pdOptions = $derived(
         perangkatDaerahs.map((pd) => ({
@@ -125,18 +137,28 @@
         { value: "", label: "Semua perangkat daerah" },
         ...pdOptions,
     ]);
+    const statusOptions = [
+        { value: "", label: "Semua status" },
+        { value: "aktif", label: "Aktif" },
+        { value: "nonaktif", label: "Non-aktif" },
+    ];
 
     /* ---------- list: server-side, the URL holds the state ---------- */
     let search = $state(filters.q);
     let pdFilter = $state(filters.perangkat_daerah);
+    let statusFilter = $state<StatusFilter>(filters.status);
     let sortKey = $state<SortKey>(filters.sort);
     let sortDir = $state<"asc" | "desc">(filters.dir);
     let page = $state(pics.current_page);
     let perPage = $state(pics.per_page);
-    let filtersOpen = $state(filters.perangkat_daerah !== "");
+    let filtersOpen = $state(
+        filters.perangkat_daerah !== "" || filters.status !== "",
+    );
     let expandedId = $state<number | null>(null);
 
-    const activeFilterCount = $derived(pdFilter !== "" ? 1 : 0);
+    const activeFilterCount = $derived(
+        (pdFilter !== "" ? 1 : 0) + (statusFilter !== "" ? 1 : 0),
+    );
     const hasActiveFilters = $derived(
         activeFilterCount > 0 || search.trim() !== "",
     );
@@ -146,6 +168,7 @@
 
         if (search.trim() !== "") params.q = search.trim();
         if (pdFilter !== "") params.perangkat_daerah = pdFilter;
+        if (statusFilter !== "") params.status = statusFilter;
         if (sortKey !== "nama" || sortDir !== "asc") {
             params.sort = sortKey;
             params.dir = sortDir;
@@ -188,6 +211,7 @@
         clearTimeout(searchTimer);
         search = "";
         pdFilter = "";
+        statusFilter = "";
         changed();
     }
 
@@ -210,17 +234,6 @@
     /* ---------- invite dialog ---------- */
     // "Undang PIC" from the Perangkat Daerah page opens it with that PD preselected.
     let inviteOpen = $state(undang && can("pic.invite"));
-
-    /* ---------- edit (transfer) dialog ---------- */
-    let formOpen = $state(false);
-    let editing = $state<Row | null>(null);
-    let formPd = $state("");
-
-    function openEdit(row: Row) {
-        editing = row;
-        formPd = String(row.perangkat_daerah_id);
-        formOpen = true;
-    }
 
     /* ---------- delete dialog ---------- */
     let deleteOpen = $state(false);
@@ -245,43 +258,57 @@
     </div>
 {/snippet}
 
+{#snippet statusCell(row: Row)}
+    {#if row.status === "aktif"}
+        <span
+            class="inline-flex rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+        >
+            Aktif
+        </span>
+    {:else}
+        <span
+            class="inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+        >
+            Non-aktif
+        </span>
+        {#if row.nonaktif_sejak}
+            <div class="mt-1 text-xs text-muted-foreground">
+                sejak {formatTanggal(row.nonaktif_sejak)}
+            </div>
+        {/if}
+    {/if}
+{/snippet}
+
 {#snippet rowActions(row: Row)}
-    <DropdownMenu>
-        <DropdownMenuTrigger>
-            {#snippet child({ props })}
-                <Button
-                    {...props}
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Aksi untuk {row.nama ?? 'PIC'}"
-                >
-                    <Ellipsis />
-                </Button>
-            {/snippet}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" class="min-w-44 p-2">
-            {#if canUpdate}
-                <DropdownMenuItem
-                    class="gap-2.5 rounded-lg px-3 py-2"
-                    onSelect={() => openEdit(row)}
-                >
-                    <Pencil />
-                    Edit PIC
-                </DropdownMenuItem>
-            {/if}
-            {#if canDelete}
-                <DropdownMenuItem
-                    variant="destructive"
-                    class="gap-2.5 rounded-lg px-3 py-2"
-                    disabled={!row.can_delete}
-                    onSelect={() => askDelete(row)}
-                >
-                    <Trash />
-                    Hapus PIC
-                </DropdownMenuItem>
-            {/if}
-        </DropdownMenuContent>
-    </DropdownMenu>
+    {#if row.status === "aktif"}
+        <DropdownMenu>
+            <DropdownMenuTrigger>
+                {#snippet child({ props })}
+                    <Button
+                        {...props}
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Aksi untuk {row.nama ?? 'PIC'}"
+                    >
+                        <Ellipsis />
+                    </Button>
+                {/snippet}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" class="min-w-44 p-2">
+                {#if canDelete}
+                    <DropdownMenuItem
+                        variant="destructive"
+                        class="gap-2.5 rounded-lg px-3 py-2"
+                        disabled={!row.can_delete}
+                        onSelect={() => askDelete(row)}
+                    >
+                        <Trash />
+                        Hapus PIC
+                    </DropdownMenuItem>
+                {/if}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    {/if}
 {/snippet}
 
 {#snippet sortLabel(label: string, key: SortKey)}
@@ -308,7 +335,8 @@
         <div>
             <h1 class="text-xl font-semibold tracking-tight">Data PIC</h1>
             <p class="text-sm text-muted-foreground">
-                Penanggung jawab perangkat di setiap perangkat daerah.
+                Penanggung jawab perangkat di setiap perangkat daerah, termasuk
+                riwayat PIC yang sudah tidak aktif.
             </p>
         </div>
         {#if canInvite}
@@ -385,6 +413,19 @@
                     }}
                 />
 
+                <SearchableSelect
+                    id="pic-filter-status"
+                    class="w-full sm:w-48"
+                    inputClass="h-8 py-1"
+                    placeholder="Semua status"
+                    value={statusFilter}
+                    options={statusOptions}
+                    onchange={(v) => {
+                        statusFilter = v as StatusFilter;
+                        changed();
+                    }}
+                />
+
                 <Button
                     type="button"
                     variant="outline"
@@ -418,6 +459,7 @@
                     <TableHead>
                         {@render sortLabel("Jabatan", "jabatan")}
                     </TableHead>
+                    <TableHead class="uppercase">Status</TableHead>
                     {#if hasRowActions}
                         <TableHead class="w-16 text-right">
                             <span class="sr-only">Aksi</span>
@@ -427,7 +469,11 @@
             </TableHeader>
             <TableBody>
                 {#each pics.data as row (row.id)}
-                    <TableRow>
+                    <TableRow
+                        class={row.status === "nonaktif"
+                            ? "text-muted-foreground"
+                            : ""}
+                    >
                         <TableCell>{@render namaCell(row)}</TableCell>
                         <TableCell class="max-w-xs whitespace-normal">
                             <div class="leading-snug font-medium">
@@ -450,7 +496,12 @@
                                     aria-label="Buka WhatsApp {row.telp}"
                                 >
                                     <MessageCircle
-                                        class="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                        class={[
+                                            "size-3.5 shrink-0",
+                                            row.status === "aktif"
+                                                ? "text-emerald-600 dark:text-emerald-400"
+                                                : "text-muted-foreground",
+                                        ]}
                                     />
                                     {row.telp}
                                 </a>
@@ -461,6 +512,7 @@
                         <TableCell class="whitespace-normal">
                             {row.jabatan ?? "-"}
                         </TableCell>
+                        <TableCell>{@render statusCell(row)}</TableCell>
                         {#if hasRowActions}
                             <TableCell class="text-right">
                                 {@render rowActions(row)}
@@ -470,7 +522,7 @@
                 {:else}
                     <TableRow>
                         <TableCell
-                            colspan={hasRowActions ? 5 : 4}
+                            colspan={hasRowActions ? 6 : 5}
                             class="py-10 text-center text-muted-foreground"
                         >
                             {emptyText}
@@ -484,7 +536,12 @@
     <!-- Mobile cards -->
     <div class="space-y-3 md:hidden">
         {#each pics.data as row (row.id)}
-            <div class="rounded-2xl border bg-card p-3 shadow-xs">
+            <div
+                class={[
+                    "rounded-2xl border bg-card p-3 shadow-xs",
+                    row.status === "nonaktif" && "text-muted-foreground",
+                ]}
+            >
                 <div class="flex items-start gap-2">
                     <button
                         type="button"
@@ -512,6 +569,9 @@
                             <p class="mt-2 text-xs leading-snug">
                                 {row.perangkat_daerah_nama ?? "-"}
                             </p>
+                            <div class="mt-2">
+                                {@render statusCell(row)}
+                            </div>
                         </div>
                     </button>
                     {#if hasRowActions}
@@ -540,7 +600,12 @@
                                         aria-label="Buka WhatsApp {row.telp}"
                                     >
                                         <MessageCircle
-                                            class="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                            class={[
+                                                "size-3.5 shrink-0",
+                                                row.status === "aktif"
+                                                    ? "text-emerald-600 dark:text-emerald-400"
+                                                    : "text-muted-foreground",
+                                            ]}
                                         />
                                         {row.telp}
                                     </a>
@@ -575,74 +640,6 @@
     initialPd={pdFilter}
 />
 <InviteLinkDialog />
-
-<!-- Edit (transfer) dialog -->
-<Dialog bind:open={formOpen}>
-    <DialogContent class="sm:max-w-lg">
-        <DialogHeader>
-            <DialogTitle>Edit PIC</DialogTitle>
-            <DialogDescription>
-                Pindahkan PIC ke perangkat daerah lain. Nama, NIP, jabatan dan
-                nomor telp berasal dari akun Kisara dan tidak diubah di sini.
-            </DialogDescription>
-        </DialogHeader>
-
-        {#if editing}
-            {@const target = editing}
-            {#key target.id}
-                <Form
-                    {...PicController.update.form(target.id)}
-                    class="space-y-4"
-                    options={{ preserveScroll: true }}
-                    onSuccess={() => (formOpen = false)}
-                >
-                    {#snippet children({ errors, processing })}
-                        <div class="rounded-xl border bg-muted/40 p-3 text-sm">
-                            <div class="font-semibold">
-                                {target.nama ?? "(Tanpa akun)"}
-                            </div>
-                            <div
-                                class="font-mono text-xs text-muted-foreground"
-                            >
-                                NIP. {target.nip ?? "-"}
-                            </div>
-                        </div>
-
-                        <div class="grid gap-2">
-                            <Label for="pic-pd">Perangkat Daerah</Label>
-                            <SearchableSelect
-                                id="pic-pd"
-                                name="perangkat_daerah_id"
-                                bind:value={formPd}
-                                options={pdOptions}
-                                placeholder="Cari perangkat daerah…"
-                                required
-                            />
-                            <InputError message={errors.perangkat_daerah_id} />
-                        </div>
-
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onclick={() => (formOpen = false)}
-                            >
-                                Batal
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={processing}
-                                data-test="save-pic-button"
-                            >
-                                Simpan
-                            </Button>
-                        </DialogFooter>
-                    {/snippet}
-                </Form>
-            {/key}
-        {/if}
-    </DialogContent>
-</Dialog>
 
 <!-- Delete confirmation -->
 <Dialog bind:open={deleteOpen}>
