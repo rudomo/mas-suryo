@@ -28,11 +28,11 @@
         <p class="text-xs text-muted-foreground">Selamat datang,</p>
         <h1 class="mt-0.5 text-lg leading-snug font-semibold">{akun.name}</h1>
         {#if pic}
-            <p class="mt-1 text-sm leading-snug text-muted-foreground">
+            <p class="mt-1 text-xs leading-snug text-muted-foreground">
                 {akun.jabatan ?? "PIC"} di {keycloakPd ?? "-"}
             </p>
             <p
-                class="mt-3 border-t pt-3 text-xs leading-relaxed text-muted-foreground"
+                class="mt-3 border-t pt-3 text-sm leading-relaxed text-muted-foreground"
             >
                 Anda masuk sebagai PIC perangkat jaringan Kominfo di
                 <span class="font-medium text-foreground">
