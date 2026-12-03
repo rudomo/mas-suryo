@@ -11,24 +11,33 @@ use Illuminate\Support\Facades\DB;
  * Pola kode yang bisa diubah. Mengubah pola hanya berpengaruh ke kode berikutnya;
  * kode yang sudah dicetak tetap tersimpan apa adanya di tabel kodes.
  *
- * Pola terdiri dari token saja; titik (.) disisipkan otomatis di antara token:
+ * Pola terdiri dari token saja; pemisah (kolom pemisah, bawaan titik) disisipkan
+ * otomatis di antara token:
  *   {t:teks}  teks tetap (huruf, angka, titik, garis miring, strip, garis bawah)
  *   {n}       nomor urut tanpa nol di depan            7 -> 7
  *   {n:5}     nomor urut, nol di depan sampai 5 digit (1..12)   7 -> 00007
  *   {Y}       tahun 4 digit saat kode diterbitkan
  * Contoh: {t:405.18}{n:5}{Y} -> 405.18.00001.2026
+ *
+ * Format aset (label) aktif = 1 dan nomornya dicatat di tabel kodes.
+ * Format BAST aktif = NULL, dicari lewat nama, dan nomor_awal-nya adalah penghitung
+ * langsung (nomor berikutnya); tahun mencatat tahun penghitung itu berlaku dan dipakai
+ * untuk mengulang dari 1 setiap pergantian tahun.
  */
 class KodeFormat extends Model
 {
     /** Panjang maksimum kode (sama dengan kolom barangs.kode). */
     public const MAX_PANJANG = 50;
+    /** Nama baris format nomor BAST (aktif = NULL; dicari lewat nama, bukan id). */
+    public const NAMA_BAST = 'Kode Format Bast';
 
-    protected $fillable = ['nama', 'pola', 'nomor_awal', 'aktif'];
+    protected $fillable = ['nama', 'pola', 'pemisah', 'nomor_awal', 'tahun', 'aktif'];
 
     protected function casts(): array
     {
         return [
             'nomor_awal' => 'integer',
+            'tahun' => 'integer',
             'aktif' => 'integer',
         ];
     }
@@ -86,11 +95,15 @@ class KodeFormat extends Model
     /** Ubah pola menjadi kode untuk nomor dan tanggal tertentu. */
     public function render(int $nomor, ?\DateTimeInterface $tanggal = null): string
     {
-        return static::renderPola($this->pola, $nomor, $tanggal);
+        return static::renderPola($this->pola, $nomor, $tanggal, $this->pemisah ?? '.');
     }
 
-    public static function renderPola(string $pola, int $nomor, ?\DateTimeInterface $tanggal = null): string
-    {
+    public static function renderPola(
+        string $pola,
+        int $nomor,
+        ?\DateTimeInterface $tanggal = null,
+        string $pemisah = '.',
+    ): string {
         $tanggal ??= new \DateTimeImmutable();
 
         preg_match_all('/\{([^{}]+)\}/', $pola, $cocok);
@@ -103,7 +116,7 @@ class KodeFormat extends Model
             default => '',
         }, $cocok[1]);
 
-        return implode('.', $bagian);
+        return implode($pemisah, $bagian);
     }
 
     /**

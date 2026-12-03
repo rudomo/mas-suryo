@@ -37,7 +37,10 @@ class DatabaseSeeder extends Seeder
                 'kondisi' => $kondisi,
             ]);
         }
-        $this->call([RolesAndPermissionsSeeder::class,]);
-        $this->call([RolesAndPermissionsSeeder::class, KodeFormatSeeder::class]);
+        $this->call([
+            RolesAndPermissionsSeeder::class,
+            KodeFormatSeeder::class,
+            KodeFormatBastSeeder::class,
+        ]);
     }
 }

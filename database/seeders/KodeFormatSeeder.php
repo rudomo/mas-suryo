@@ -10,7 +10,7 @@ class KodeFormatSeeder extends Seeder
     /** Creates the default format only when none exists yet (safe to run again). */
     public function run(): void
     {
-        if (KodeFormat::query()->exists()) {
+        if (KodeFormat::query()->where('nama', '!=', KodeFormat::NAMA_BAST)->exists()) {
             return;
         }
 
