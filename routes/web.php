@@ -14,6 +14,7 @@ use App\Http\Controllers\Master\PrintLabelController;
 use App\Http\Controllers\Pic\PicController;
 use App\Http\Controllers\Pic\PicInviteController;
 use App\Http\Controllers\Pic\PicPortalController;
+use App\Http\Controllers\Distribusi\PerangkatTerpasangController;
 
 Route::inertia('/', 'Welcome')->name('home');
 
@@ -112,6 +113,13 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
             ->middleware('permission:stok.record')
             ->name('habis_pakai.mutasi');
     });
+    // -------------------------------------- DIstribusi
+    Route::prefix('distribusi')->name('distribusi.')->group(function () {
+        Route::get('perangkat-terpasang', [PerangkatTerpasangController::class, 'index'])
+            ->middleware('permission:distribusi.view')
+            ->name('terpasang.index');
+    });
+    // ---------------------------------------END
     Route::prefix('log')->name('log.')->group(function () {
         Route::get('habis-pakai', [StokMutasiController::class, 'index'])
             ->middleware('permission:habis_pakai.view')

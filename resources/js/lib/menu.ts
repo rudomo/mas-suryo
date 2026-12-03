@@ -18,6 +18,7 @@ import { index as perangkatDaerahIndex } from "@/routes/perangkat_daerah";
 import { index as printLabelIndex } from "@/routes/master/print_label";
 import { index as picIndex } from "@/routes/perangkat_daerah/pic";
 import { index as picInviteIndex } from "@/routes/perangkat_daerah/pic_invite";
+import { index as terpasangIndex } from "@/routes/distribusi/terpasang";
 
 /**
  * Sidebar structure. A group is hidden automatically when none of its items
@@ -38,7 +39,7 @@ export const navigation: NavEntry[] = [
         title: "Distribusi",
         icon: Truck,
         items: [
-            // { title: "Perangkat Terpasang", href: ..., permission: "distribusi.view" },
+            { title: "Perangkat Terpasang", href: terpasangIndex(), permission: "distribusi.view" },
             // { title: "BAST", href: ..., permission: "bast.view" },
         ],
     },
