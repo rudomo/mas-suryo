@@ -8,7 +8,10 @@
         mismatch,
         keycloakPd,
     }: {
-        akun: { name: string };
+        akun: {
+            name: string;
+            jabatan: string;
+        };
         pic: {
             jabatan: string | null;
             perangkat_daerah_nama: string | null;
@@ -26,7 +29,7 @@
         <h1 class="mt-0.5 text-lg leading-snug font-semibold">{akun.name}</h1>
         {#if pic}
             <p class="mt-1 text-sm leading-snug text-muted-foreground">
-                {pic.jabatan ?? "PIC"} di {pic.perangkat_daerah_nama ?? "-"}
+                {akun.jabatan ?? "PIC"} di {keycloakPd ?? "-"}
             </p>
             <p
                 class="mt-3 border-t pt-3 text-xs leading-relaxed text-muted-foreground"
@@ -53,9 +56,6 @@
                     {pic?.perangkat_daerah_nama ?? "-"}
                 </span>, silakan konfirmasi dengan petugas Kominfo untuk
                 melakukan perubahan data.
-            </p>
-            <p class="text-xs text-muted-foreground">
-                Perangkat daerah pada akun Kisara Anda: {keycloakPd ?? "-"}
             </p>
         </section>
     {/if}

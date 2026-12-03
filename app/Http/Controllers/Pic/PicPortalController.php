@@ -28,14 +28,15 @@ class PicPortalController extends Controller
 
         return Inertia::render('pic_portal/Index', [
             'akun' => [
-                'name' => $user->name,
+            'name' => $user->name,
+            'jabatan' => $user->jabatan
             ],
             'pic' => $pic ? [
-                'jabatan' => $pic->jabatan ?: $user->jabatan,
-                'perangkat_daerah_nama' => $pic->perangkatDaerah?->nama,
-                'mismatch' => $mismatch,
-                'keycloakPd' => $mismatch ? $user->keycloak_skpd : null,
+        'jabatan' => $pic->jabatan ?: $user->jabatan,
+        'perangkat_daerah_nama' => $pic->perangkatDaerah?->nama,
             ] : null,
+            'mismatch' => $mismatch,
+            'keycloakPd' => $mismatch ? $user->keycloak_skpd : null,
         ]);
     }
 }
