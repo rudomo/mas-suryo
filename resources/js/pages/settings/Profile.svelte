@@ -1,10 +1,10 @@
 <script module lang="ts">
-    import { edit } from '@/routes/profile';
+    import { edit } from "@/routes/profile";
 
     export const layout = {
         breadcrumbs: [
             {
-                title: 'Profile settings',
+                title: "Profile settings",
                 href: edit(),
             },
         ],
@@ -12,17 +12,22 @@
 </script>
 
 <script lang="ts">
-    import { Form, page } from '@inertiajs/svelte';
-    import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
-    import AppHead from '@/components/AppHead.svelte';
-    import DeleteUser from '@/components/DeleteUser.svelte';
-    import Heading from '@/components/Heading.svelte';
-    import InputError from '@/components/InputError.svelte';
-    import { Button } from '@/components/ui/button';
-    import { Input } from '@/components/ui/input';
-    import { Label } from '@/components/ui/label';
+    import { page } from "@inertiajs/svelte";
+    import AppHead from "@/components/AppHead.svelte";
+    import Heading from "@/components/Heading.svelte";
 
     const user = $derived(page.props.auth.user);
+
+    const rows = $derived([
+        { label: "Nama", value: user.name },
+        { label: "NIP", value: user.nip },
+        { label: "Jabatan", value: user.jabatan },
+        { label: "Email", value: user.email },
+    ]);
+
+    function text(value: unknown): string {
+        return typeof value === "string" && value !== "" ? value : "-";
+    }
 </script>
 
 <AppHead title="Profile settings" />
@@ -32,55 +37,16 @@
 <div class="flex flex-col space-y-6">
     <Heading
         variant="small"
-        title="Profile"
-        description="Update your name and email address"
+        title="Profil"
+        description="Data ini diambil dari akun Kisara ASN Ponorogo dan diperbarui setiap kali Anda masuk."
     />
 
-    <Form
-        {...ProfileController.update.form()}
-        class="space-y-6"
-        options={{ preserveScroll: true }}
-    >
-        {#snippet children({ errors, processing })}
-            <div class="grid gap-2">
-                <Label for="name">Name</Label>
-                <Input
-                    id="name"
-                    name="name"
-                    class="mt-1 block w-full"
-                    value={user.name}
-                    required
-                    autocomplete="name"
-                    placeholder="Full name"
-                />
-                <InputError class="mt-2" message={errors.name} />
+    <dl class="space-y-3 rounded-2xl border bg-card p-4 text-sm shadow-xs">
+        {#each rows as row (row.label)}
+            <div class="flex flex-col gap-0.5">
+                <dt class="text-xs text-muted-foreground">{row.label}</dt>
+                <dd class="font-medium break-all">{text(row.value)}</dd>
             </div>
-
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    class="mt-1 block w-full"
-                    value={user.email}
-                    required
-                    autocomplete="username"
-                    placeholder="Email address"
-                />
-                <InputError class="mt-2" message={errors.email} />
-            </div>
-
-
-            <div class="flex items-center gap-4">
-                <Button
-                    type="submit"
-                    disabled={processing}
-                    data-test="update-profile-button">Save</Button
-                >
-            </div>
-        {/snippet}
-    </Form>
+        {/each}
+    </dl>
 </div>
-
-<DeleteUser />

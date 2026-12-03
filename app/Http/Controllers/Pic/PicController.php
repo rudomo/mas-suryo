@@ -69,6 +69,7 @@ class PicController extends Controller
                         ->orWhere('pics.nip', 'like', $like)
                         ->orWhere('pics.telp', 'like', $like)
                         ->orWhere('pics.jabatan', 'like', $like)
+                        ->orWhere('pics.unit', 'like', $like)
                         ->orWhere('perangkat_daerahs.nama', 'like', $like)
                         ->orWhere('perangkat_daerahs.kode_perangkat_daerah', 'like', $like);
                 });
@@ -86,6 +87,7 @@ class PicController extends Controller
                     'nip' => $pic->nip,
                     'telp' => $pic->telp,
                     'jabatan' => $pic->jabatan,
+                    'unit' => $pic->unit,
                     'perangkat_daerah_id' => $pic->perangkat_daerah_id,
                     'perangkat_daerah_nama' => $pic->perangkat_daerah_nama,
                     'perangkat_daerah_kode' => $pic->perangkat_daerah_kode,

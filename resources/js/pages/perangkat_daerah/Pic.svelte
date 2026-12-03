@@ -90,6 +90,7 @@
         nip: string | null;
         telp: string | null;
         jabatan: string | null;
+        unit: string | null;
         perangkat_daerah_id: number;
         perangkat_daerah_nama: string | null;
         perangkat_daerah_kode: string | null;
@@ -254,7 +255,7 @@
         </div>
     {/if}
     <div class="font-mono text-xs text-muted-foreground">
-        NIP. {row.nip ?? "-"}
+        {row.nip ?? "-"}
     </div>
 {/snippet}
 
@@ -341,12 +342,12 @@
         </div>
         {#if canInvite}
             <div class="flex flex-wrap gap-2">
-                <Button
+                <!-- <Button
                     variant="outline"
                     onclick={() => router.get(inviteIndex().url)}
                 >
                     Data Undangan
-                </Button>
+                </Button> -->
                 <Button
                     onclick={() => (inviteOpen = true)}
                     data-test="add-pic-button"
@@ -510,7 +511,12 @@
                             {/if}
                         </TableCell>
                         <TableCell class="whitespace-normal">
-                            {row.jabatan ?? "-"}
+                            <div>{row.jabatan ?? "-"}</div>
+                            <!-- {#if row.unit}
+                                <div class="text-xs text-muted-foreground">
+                                    {row.unit}
+                                </div>
+                            {/if} -->
                         </TableCell>
                         <TableCell>{@render statusCell(row)}</TableCell>
                         {#if hasRowActions}
@@ -564,7 +570,7 @@
                                 </p>
                             {/if}
                             <p class="font-mono text-xs text-muted-foreground">
-                                NIP. {row.nip ?? "-"}
+                                {row.nip ?? "-"}
                             </p>
                             <p class="mt-2 text-xs leading-snug">
                                 {row.perangkat_daerah_nama ?? "-"}
@@ -617,6 +623,10 @@
                         <div class="flex flex-col gap-1">
                             <dt class="text-muted-foreground">Jabatan</dt>
                             <dd class="font-medium">{row.jabatan ?? "-"}</dd>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">Unit</dt>
+                            <dd class="font-medium">{row.unit ?? "-"}</dd>
                         </div>
                     </dl>
                 {/if}

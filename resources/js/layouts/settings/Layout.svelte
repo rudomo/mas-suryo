@@ -1,15 +1,14 @@
 <script lang="ts">
-    import { Link } from '@inertiajs/svelte';
-    import type { Snippet } from 'svelte';
-    import Heading from '@/components/Heading.svelte';
-    import { buttonVariants } from '@/components/ui/button';
-    import { Separator } from '@/components/ui/separator';
-    import { currentUrlState } from '@/lib/currentUrl.svelte';
-    import { cn, toUrl } from '@/lib/utils';
-    import { edit as editAppearance } from '@/routes/appearance';
-    import { edit as editProfile } from '@/routes/profile';
-    import { edit as editSecurity } from '@/routes/security';
-    import type { NavItem } from '@/types';
+    import { Link } from "@inertiajs/svelte";
+    import type { Snippet } from "svelte";
+    import Heading from "@/components/Heading.svelte";
+    import { buttonVariants } from "@/components/ui/button";
+    import { Separator } from "@/components/ui/separator";
+    import { currentUrlState } from "@/lib/currentUrl.svelte";
+    import { cn, toUrl } from "@/lib/utils";
+    import { edit as editAppearance } from "@/routes/appearance";
+    import { edit as editProfile } from "@/routes/profile";
+    import type { NavItem } from "@/types";
 
     let {
         children,
@@ -19,15 +18,11 @@
 
     const sidebarNavItems: NavItem[] = [
         {
-            title: 'Profile',
+            title: "Profile",
             href: editProfile(),
         },
         {
-            title: 'Security',
-            href: editSecurity(),
-        },
-        {
-            title: 'Appearance',
+            title: "Appearance",
             href: editAppearance(),
         },
     ];
@@ -51,10 +46,10 @@
                     <Link
                         href={toUrl(item.href)}
                         class={cn(
-                            buttonVariants({ variant: 'ghost' }),
-                            'w-full justify-start',
+                            buttonVariants({ variant: "ghost" }),
+                            "w-full justify-start",
                             url.isCurrentUrl(item.href, url.currentUrl) &&
-                                'bg-muted',
+                                "bg-muted",
                         )}
                     >
                         {item.title}

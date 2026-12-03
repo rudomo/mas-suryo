@@ -21,7 +21,7 @@ class RolesAndPermissionsSeeder extends Seeder
 
         'perangkat_daerah.view', 'perangkat_daerah.create', 'perangkat_daerah.update', 'perangkat_daerah.delete',
 
-        'pic.view', 'pic.create', 'pic.update', 'pic.delete', 'pic.invite', 'pic.revoke_invite',
+        'pic.view', 'pic.delete', 'pic.invite', 'pic.revoke_invite',
 
         'kode.print', 'kode.manage_format',
 
@@ -38,7 +38,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'distribusi.view', 'distribusi.create', 'distribusi.update', 'distribusi.print',
         'bast.view', 'bast.print',
         'perangkat_daerah.view',
-        'pic.view', 'pic.update', 'pic.invite', 'pic.revoke_invite',
+        'pic.view', 'pic.invite', 'pic.revoke_invite',
         'kode.print',
         'master.view', 'master.create', 'master.update',
         'riwayat_kondisi.view',
