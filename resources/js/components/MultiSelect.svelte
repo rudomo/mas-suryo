@@ -249,7 +249,7 @@
                 >
                     {#if item.chipPrefix}
                         <span
-                            class="shrink-0 font-normal text-muted-foreground"
+                            class="hidden shrink-0 font-normal text-muted-foreground sm:inline"
                         >
                             {item.chipPrefix}
                         </span>
@@ -257,7 +257,7 @@
                     <span class="truncate">{item.chipLabel ?? item.label}</span>
                     {#if item.chipHint}
                         <span
-                            class=" shrink-0 font-mono text-[11px] font-normal text-muted-foreground sm:inline"
+                            class="hidden shrink-0 font-mono text-[11px] font-normal text-muted-foreground sm:inline"
                         >
                             {item.chipHint}
                         </span>

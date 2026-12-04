@@ -70,7 +70,6 @@ class PenyerahanService
                 'user_id' => $petugas->id,
                 'tanggal' => Carbon::parse($data['tanggal'])->toDateString(),
                 'tempat' => $data['tempat'] ?? null,
-                'catatan' => $data['catatan'] ?? null,
                 'pihak_satu_nama' => $petugas->name,
                 'pihak_satu_nip' => $petugas->nip,
                 'pihak_satu_jabatan' => $petugas->jabatan,
@@ -81,6 +80,8 @@ class PenyerahanService
             ]);
 
             $lokasi = Str::limit(trim((string) ($data['lokasi_penempatan'] ?? '')) ?: '-', 200, '');
+            // Catatan pemasangan disimpan per stay; catatan BAST sendiri diisi saat mengedit draft.
+            $catatan = trim((string) ($data['catatan'] ?? ''));
 
             foreach ($barangs as $barang) {
                 $bast->distribusiSerah()->create([
@@ -89,6 +90,7 @@ class PenyerahanService
                     'tanggal_serah' => $bast->tanggal,
                     'lokasi_penempatan' => $lokasi,
                     'long_lat' => $data['long_lat'] ?? null,
+                    'catatan' => $catatan === '' ? null : $catatan,
                     'kondisi_serah_id' => $barang->kondisi_id,
                     'aktif' => 1,
                 ]);
