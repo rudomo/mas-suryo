@@ -1,0 +1,499 @@
+<script module lang="ts">
+    import { index } from "@/routes/distribusi/bast";
+
+    export const layout = {
+        breadcrumbs: [
+            {
+                title: "BAST",
+                href: index(),
+            },
+        ],
+    };
+</script>
+
+<script lang="ts">
+    import { router } from "@inertiajs/svelte";
+    import ArrowDown from "@lucide/svelte/icons/arrow-down";
+    import ArrowUp from "@lucide/svelte/icons/arrow-up";
+    import Funnel from "@lucide/svelte/icons/funnel";
+    import Search from "@lucide/svelte/icons/search";
+    import { untrack } from "svelte";
+    import AppHead from "@/components/AppHead.svelte";
+    import DataPagination from "@/components/DataPagination.svelte";
+    import StatusBastBadge from "@/components/StatusBastBadge.svelte";
+    import TipeBastBadge from "@/components/TipeBastBadge.svelte";
+    import { Button } from "@/components/ui/button";
+    import { Input } from "@/components/ui/input";
+    import {
+        Select,
+        SelectContent,
+        SelectItem,
+        SelectTrigger,
+    } from "@/components/ui/select";
+    import {
+        Table,
+        TableBody,
+        TableCell,
+        TableHead,
+        TableHeader,
+        TableRow,
+    } from "@/components/ui/table";
+
+    type SortKey = "tanggal" | "tipe" | "pd" | "pic" | "status";
+    type BastRow = {
+        id: number;
+        nomor_bast: string;
+        tanggal: string | null;
+        tipe: "penyerahan" | "penarikan";
+        tipe_label: string;
+        status: "draft" | "terunggah" | "ditutup";
+        status_label: string;
+        perangkat_daerah_nama: string;
+        pic_nama: string;
+        jumlah_barang: number;
+        barang_nama: string[];
+    };
+    type ValueOption = { value: string; label: string };
+    type PdOption = { id: number; nama: string };
+
+    let {
+        basts,
+        filters,
+        tipeOptions,
+        statusOptions,
+        pdOptions,
+    }: {
+        basts: {
+            data: BastRow[];
+            total: number;
+            current_page: number;
+            per_page: number;
+        };
+        filters: {
+            q: string;
+            tipe: string;
+            pd: string;
+            status: string;
+            sort: SortKey;
+            dir: "asc" | "desc";
+        };
+        tipeOptions: ValueOption[];
+        statusOptions: ValueOption[];
+        pdOptions: PdOption[];
+    } = $props();
+
+    /* ---------- list: everything is done on the server, the URL holds the state ---------- */
+    let search = $state(filters.q);
+    let tipeFilter = $state(filters.tipe || "all");
+    let pdFilter = $state(filters.pd || "all");
+    let statusFilter = $state(filters.status || "all");
+    let sortKey = $state<SortKey>(filters.sort);
+    let sortDir = $state<"asc" | "desc">(filters.dir);
+    let page = $state(basts.current_page);
+    let perPage = $state(basts.per_page);
+    let filtersOpen = $state(false);
+
+    const activeFilterCount = $derived(
+        [tipeFilter, pdFilter, statusFilter].filter((v) => v !== "all").length,
+    );
+    const hasActiveFilters = $derived(
+        activeFilterCount > 0 || search.trim() !== "",
+    );
+
+    function apply() {
+        const params: Record<string, string | number> = {};
+
+        if (search.trim() !== "") params.q = search.trim();
+        if (tipeFilter !== "all") params.tipe = tipeFilter;
+        if (pdFilter !== "all") params.pd = pdFilter;
+        if (statusFilter !== "all") params.status = statusFilter;
+        if (sortKey !== "tanggal" || sortDir !== "desc") {
+            params.sort = sortKey;
+            params.dir = sortDir;
+        }
+        if (page > 1) params.page = page;
+        if (perPage !== 10) params.per_page = perPage;
+
+        router.get(index().url, params, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            only: ["basts", "filters"],
+        });
+    }
+
+    // Page or page size changed (DataPagination binds both): load it.
+    $effect(() => {
+        if (page !== basts.current_page || perPage !== basts.per_page) {
+            untrack(apply);
+        }
+    });
+
+    // A filter, the search or the sort changed: back to page 1 and reload.
+    function changed() {
+        if (page !== 1) {
+            page = 1; // the effect above performs the visit
+        } else {
+            apply();
+        }
+    }
+
+    let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function onSearchInput() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(changed, 300);
+    }
+
+    function resetFilters() {
+        clearTimeout(searchTimer);
+        search = "";
+        tipeFilter = "all";
+        pdFilter = "all";
+        statusFilter = "all";
+        changed();
+    }
+
+    function toggleSort(key: SortKey) {
+        if (sortKey === key) {
+            sortDir = sortDir === "asc" ? "desc" : "asc";
+        } else {
+            sortKey = key;
+            sortDir = key === "tanggal" ? "desc" : "asc";
+        }
+        changed();
+    }
+
+    const tipeLabel = $derived(
+        tipeFilter === "all"
+            ? "Semua jenis"
+            : (tipeOptions.find((o) => o.value === tipeFilter)?.label ??
+                  "Semua jenis"),
+    );
+    const pdLabel = $derived(
+        pdFilter === "all"
+            ? "Semua perangkat daerah"
+            : (pdOptions.find((o) => String(o.id) === pdFilter)?.nama ??
+                  "Semua perangkat daerah"),
+    );
+    const statusLabel = $derived(
+        statusFilter === "all"
+            ? "Semua status"
+            : (statusOptions.find((o) => o.value === statusFilter)?.label ??
+                  "Semua status"),
+    );
+
+    const emptyText = $derived(
+        hasActiveFilters ? "Tidak ada BAST yang cocok." : "Belum ada BAST.",
+    );
+
+    /* ---------- helpers ---------- */
+    const dateFormat = new Intl.DateTimeFormat("id-ID", {
+        dateStyle: "medium",
+    });
+
+    function formatTanggal(iso: string | null): string {
+        return iso ? dateFormat.format(new Date(iso)) : "-";
+    }
+
+    /** "Router A, Switch B +3 lainnya" (the server sends at most the first two names). */
+    function ringkasBarang(row: BastRow): string {
+        if (row.jumlah_barang === 0) {
+            return "-";
+        }
+
+        const rest = row.jumlah_barang - row.barang_nama.length;
+
+        return (
+            row.barang_nama.join(", ") + (rest > 0 ? ` +${rest} lainnya` : "")
+        );
+    }
+</script>
+
+{#snippet sortLabel(label: string, key: SortKey)}
+    <button
+        type="button"
+        class="inline-flex items-center gap-1 uppercase"
+        onclick={() => toggleSort(key)}
+    >
+        {label}
+        {#if sortKey === key}
+            {#if sortDir === "asc"}
+                <ArrowUp class="size-3.5" />
+            {:else}
+                <ArrowDown class="size-3.5" />
+            {/if}
+        {/if}
+    </button>
+{/snippet}
+
+<AppHead title="BAST" />
+
+<div class="flex flex-1 flex-col gap-4 p-4">
+    <div>
+        <h1 class="text-xl font-semibold tracking-tight">BAST</h1>
+        <p class="text-sm text-muted-foreground">
+            Berita Acara Serah Terima perangkat.
+        </p>
+    </div>
+
+    <div class="rounded-2xl border bg-card p-3.5 shadow-xs sm:p-4">
+        <div class="flex items-center justify-end gap-2.5">
+            <div class="relative max-w-full flex-1 sm:w-96 sm:flex-initial">
+                <Search
+                    class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                    type="search"
+                    placeholder="Cari nomor BAST, PD, PIC, perangkat, SN, kode…"
+                    class="h-8 pl-9 text-xs md:text-xs"
+                    bind:value={search}
+                    oninput={onSearchInput}
+                />
+            </div>
+
+            <Button
+                type="button"
+                variant="outline"
+                class="shrink-0 max-sm:px-2.5"
+                aria-label="Filter"
+                aria-expanded={filtersOpen}
+                aria-controls="bast-filter-drawer"
+                onclick={() => (filtersOpen = !filtersOpen)}
+            >
+                <Funnel class="size-4" />
+                <span class="hidden sm:inline"> Filter </span>
+
+                {#if activeFilterCount > 0}
+                    <span
+                        class="ml-0.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none font-bold text-primary-foreground"
+                    >
+                        {activeFilterCount}
+                    </span>
+                {/if}
+            </Button>
+        </div>
+
+        {#if filtersOpen}
+            <div
+                id="bast-filter-drawer"
+                class="mt-3 flex flex-col items-stretch gap-2.5 border-t pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end"
+            >
+                <Select
+                    type="single"
+                    value={tipeFilter}
+                    onValueChange={(v) => {
+                        tipeFilter = v;
+                        changed();
+                    }}
+                >
+                    <SelectTrigger
+                        size="sm"
+                        class="w-full text-xs font-semibold data-[size=sm]:h-8 data-[size=sm]:rounded-xl sm:w-44"
+                        aria-label="Filter jenis"
+                    >
+                        {tipeLabel}
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all" label="Semua jenis" />
+                        {#each tipeOptions as option (option.value)}
+                            <SelectItem
+                                value={option.value}
+                                label={option.label}
+                            />
+                        {/each}
+                    </SelectContent>
+                </Select>
+
+                <Select
+                    type="single"
+                    value={pdFilter}
+                    onValueChange={(v) => {
+                        pdFilter = v;
+                        changed();
+                    }}
+                >
+                    <SelectTrigger
+                        size="sm"
+                        class="w-full text-xs font-semibold data-[size=sm]:h-8 data-[size=sm]:rounded-xl sm:w-56"
+                        aria-label="Filter perangkat daerah"
+                    >
+                        <span class="truncate">{pdLabel}</span>
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem
+                            value="all"
+                            label="Semua perangkat daerah"
+                        />
+                        {#each pdOptions as option (option.id)}
+                            <SelectItem
+                                value={String(option.id)}
+                                label={option.nama}
+                            />
+                        {/each}
+                    </SelectContent>
+                </Select>
+
+                <Select
+                    type="single"
+                    value={statusFilter}
+                    onValueChange={(v) => {
+                        statusFilter = v;
+                        changed();
+                    }}
+                >
+                    <SelectTrigger
+                        size="sm"
+                        class="w-full text-xs font-semibold data-[size=sm]:h-8 data-[size=sm]:rounded-xl sm:w-48"
+                        aria-label="Filter status"
+                    >
+                        {statusLabel}
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all" label="Semua status" />
+                        {#each statusOptions as option (option.value)}
+                            <SelectItem
+                                value={option.value}
+                                label={option.label}
+                            />
+                        {/each}
+                    </SelectContent>
+                </Select>
+
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="shrink-0"
+                    disabled={!hasActiveFilters}
+                    onclick={resetFilters}
+                >
+                    Reset
+                </Button>
+            </div>
+        {/if}
+    </div>
+
+    <!-- Desktop table -->
+    <div
+        class="hidden overflow-hidden rounded-2xl border bg-card shadow-xs md:block"
+    >
+        <Table>
+            <TableHeader>
+                <TableRow>
+                    <TableHead>
+                        {@render sortLabel("Nomor & Tanggal", "tanggal")}
+                    </TableHead>
+                    <TableHead>
+                        {@render sortLabel("Jenis", "tipe")}
+                    </TableHead>
+                    <TableHead>
+                        {@render sortLabel("Perangkat Daerah", "pd")}
+                    </TableHead>
+                    <TableHead>
+                        {@render sortLabel("PIC", "pic")}
+                    </TableHead>
+                    <TableHead>Perangkat</TableHead>
+                    <TableHead>
+                        {@render sortLabel("Status", "status")}
+                    </TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {#each basts.data as row (row.id)}
+                    <TableRow>
+                        <TableCell>
+                            <div class="font-mono text-xs font-semibold">
+                                {row.nomor_bast}
+                            </div>
+                            <div class="text-xs text-muted-foreground">
+                                {formatTanggal(row.tanggal)}
+                            </div>
+                        </TableCell>
+                        <TableCell>
+                            <TipeBastBadge
+                                tipe={row.tipe}
+                                label={row.tipe_label}
+                            />
+                        </TableCell>
+                        <TableCell>
+                            <div class="leading-snug font-medium">
+                                {row.perangkat_daerah_nama}
+                            </div>
+                        </TableCell>
+                        <TableCell>
+                            <div class="leading-snug font-medium">
+                                {row.pic_nama}
+                            </div>
+                        </TableCell>
+                        <TableCell>
+                            <div class="text-xs font-semibold">
+                                {row.jumlah_barang} perangkat
+                            </div>
+                            <div class="text-xs text-muted-foreground">
+                                {ringkasBarang(row)}
+                            </div>
+                        </TableCell>
+                        <TableCell>
+                            <StatusBastBadge
+                                status={row.status}
+                                label={row.status_label}
+                            />
+                        </TableCell>
+                    </TableRow>
+                {:else}
+                    <TableRow>
+                        <TableCell
+                            colspan={6}
+                            class="py-10 text-center text-muted-foreground"
+                        >
+                            {emptyText}
+                        </TableCell>
+                    </TableRow>
+                {/each}
+            </TableBody>
+        </Table>
+    </div>
+
+    <!-- Mobile cards -->
+    <div class="space-y-3 md:hidden">
+        {#each basts.data as row (row.id)}
+            <div class="rounded-2xl border bg-card p-3 shadow-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                    <TipeBastBadge tipe={row.tipe} label={row.tipe_label} />
+                    <StatusBastBadge
+                        status={row.status}
+                        label={row.status_label}
+                    />
+                </div>
+                <p class="mt-2 font-mono text-xs font-semibold break-all">
+                    {row.nomor_bast}
+                </p>
+                <p class="text-xs text-muted-foreground">
+                    {formatTanggal(row.tanggal)}
+                </p>
+                <p class="mt-2 text-sm leading-snug font-semibold">
+                    {row.perangkat_daerah_nama}
+                </p>
+                <p class="text-xs text-muted-foreground">
+                    PIC: {row.pic_nama}
+                </p>
+                <p class="mt-2 text-xs">
+                    <span class="font-semibold">
+                        {row.jumlah_barang} perangkat
+                    </span>
+                    <span class="text-muted-foreground">
+                        · {ringkasBarang(row)}
+                    </span>
+                </p>
+            </div>
+        {:else}
+            <p
+                class="rounded-2xl border bg-card py-10 text-center text-sm text-muted-foreground"
+            >
+                {emptyText}
+            </p>
+        {/each}
+    </div>
+
+    <DataPagination total={basts.total} bind:page bind:perPage />
+</div>

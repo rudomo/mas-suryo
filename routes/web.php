@@ -15,6 +15,7 @@ use App\Http\Controllers\Pic\PicController;
 use App\Http\Controllers\Pic\PicInviteController;
 use App\Http\Controllers\Pic\PicPortalController;
 use App\Http\Controllers\Distribusi\PerangkatTerpasangController;
+use App\Http\Controllers\Distribusi\BastController;
 
 Route::inertia('/', 'Welcome')->name('home');
 
@@ -121,6 +122,9 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::post('perangkat-terpasang', [PerangkatTerpasangController::class, 'store'])
             ->middleware('permission:distribusi.create')
             ->name('terpasang.store');
+        Route::get('bast', [BastController::class, 'index'])
+            ->middleware('permission:bast.view')
+            ->name('bast.index');
     });
     // ---------------------------------------END
     Route::prefix('log')->name('log.')->group(function () {

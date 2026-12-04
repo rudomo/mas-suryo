@@ -3,7 +3,8 @@ import History from "@lucide/svelte/icons/history";
 import LayoutGrid from "@lucide/svelte/icons/layout-grid";
 import Landmark from "@lucide/svelte/icons/landmark";
 import Tags from "@lucide/svelte/icons/tags";
-import Truck from "@lucide/svelte/icons/truck";
+// import Truck from "@lucide/svelte/icons/truck";
+import InOut from "@lucide/svelte/icons/arrow-left-right";
 import Warehouse from "@lucide/svelte/icons/warehouse";
 import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
 import Printer from "@lucide/svelte/icons/printer";
@@ -19,6 +20,7 @@ import { index as printLabelIndex } from "@/routes/master/print_label";
 import { index as picIndex } from "@/routes/perangkat_daerah/pic";
 import { index as picInviteIndex } from "@/routes/perangkat_daerah/pic_invite";
 import { index as terpasangIndex } from "@/routes/distribusi/terpasang";
+import { index as bastIndex } from "@/routes/distribusi/bast";
 
 /**
  * Sidebar structure. A group is hidden automatically when none of its items
@@ -37,10 +39,10 @@ export const navigation: NavEntry[] = [
     },
     {
         title: "Distribusi",
-        icon: Truck,
+        icon: InOut,
         items: [
             { title: "Perangkat Terpasang", href: terpasangIndex(), permission: "distribusi.view" },
-            // { title: "BAST", href: ..., permission: "bast.view" },
+            { title: "BAST", href: bastIndex(), permission: "bast.view" },
         ],
     },
     {
