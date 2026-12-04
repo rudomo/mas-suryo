@@ -37,8 +37,8 @@ class BastController extends Controller
 
         $query = Bast::query()
             ->with([
-                'distribusiSerah.barang' => fn ($b) => $b->withTrashed()->select('id', 'nama'),
-                'distribusiKembali.barang' => fn ($b) => $b->withTrashed()->select('id', 'nama'),
+                'distribusiSerah',
+                'distribusiKembali',
                 'perangkatDaerah' => fn ($q) => $q->withTrashed()->select('id', 'kode_perangkat_daerah'),
             ])
             ->when($tipe, fn ($qb) => $qb->where('tipe', $tipe->value))
@@ -91,10 +91,7 @@ class BastController extends Controller
                         ? $b->distribusiKembali
                         : $b->distribusiSerah;
 
-                    $names = $stays
-                        ->map(fn (DistribusiBarang $s) => $s->barang?->nama)
-                        ->filter()
-                        ->values();
+
 
                     return [
                         'id' => $b->id,
@@ -108,7 +105,6 @@ class BastController extends Controller
                         'perangkat_daerah_kode' => $b->perangkatDaerah?->kode_perangkat_daerah,
                         'pic_nama' => $b->pihak_dua_nama,
                         'jumlah_barang' => $stays->count(),
-                        'barang_nama' => $names->take(2)->all(),
                     ];
                 })->values(),
                 'total' => $paginator->total(),

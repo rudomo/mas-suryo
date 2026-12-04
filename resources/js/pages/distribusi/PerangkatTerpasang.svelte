@@ -66,6 +66,7 @@
         kondisi_nama: string;
         perangkat_daerah_id: number;
         perangkat_daerah_nama: string;
+        perangkat_daerah_kode: string | null;
         lokasi_penempatan: string;
         pic_nama: string;
         pic_telp: string | null;
@@ -472,29 +473,31 @@
 
     <!-- Desktop table -->
     <div
-        class="hidden overflow-hidden rounded-2xl border bg-card shadow-xs md:block"
+        class="hidden overflow-hidden rounded-2xl border bg-card shadow-xs lg:block"
     >
-        <Table>
+        <Table class="table-fixed">
             <TableHeader>
                 <TableRow>
-                    <TableHead>
+                    <TableHead class="w-[24%] px-3 whitespace-normal">
                         {@render sortLabel("Perangkat", "nama")}
                     </TableHead>
-                    <TableHead>
-                        {@render sortLabel("Perangkat Daerah", "pd")}
+                    <TableHead class="w-[20%] px-3 whitespace-normal">
+                        {@render sortLabel("PD & Lokasi", "pd")}
                     </TableHead>
-                    <TableHead>
+                    <TableHead class="w-[17%] px-3 whitespace-normal">
                         {@render sortLabel("PIC", "pic")}
                     </TableHead>
-                    <TableHead>Serial / Kode</TableHead>
-                    <TableHead>
+                    <TableHead class="w-[20%] px-3 whitespace-normal">
+                        Serial / Kode
+                    </TableHead>
+                    <TableHead class="w-[9%] px-3 whitespace-normal">
                         {@render sortLabel("Kondisi", "kondisi")}
                     </TableHead>
-                    <TableHead>
+                    <TableHead class="w-[10%] px-3 whitespace-normal">
                         {@render sortLabel("Tanggal Serah", "tanggal")}
                     </TableHead>
                     {#if hasRowActions}
-                        <TableHead class="w-16 text-right">
+                        <TableHead class="w-16 px-3 text-right">
                             <span class="sr-only">Aksi</span>
                         </TableHead>
                     {/if}
@@ -503,14 +506,16 @@
             <TableBody>
                 {#each stays.data as row (row.id)}
                     <TableRow>
-                        <TableCell>
+                        <TableCell class="px-3 whitespace-normal">
                             <div class="flex items-center gap-3">
                                 <CategoryIcon
                                     icon={row.kategori_icon}
                                     tipe="non_consumable"
                                 />
                                 <div class="min-w-0">
-                                    <div class="leading-snug font-semibold">
+                                    <div
+                                        class="leading-snug font-semibold [overflow-wrap:anywhere]"
+                                    >
                                         {row.nama}
                                     </div>
                                     <div class="text-xs text-muted-foreground">
@@ -519,40 +524,55 @@
                                 </div>
                             </div>
                         </TableCell>
-                        <TableCell>
-                            <div class="leading-snug font-medium">
-                                {row.perangkat_daerah_nama}
+                        <TableCell class="px-3 whitespace-normal">
+                            <div
+                                class="truncate leading-snug font-medium"
+                                title={row.perangkat_daerah_nama}
+                            >
+                                {row.perangkat_daerah_kode ||
+                                    row.perangkat_daerah_nama}
                             </div>
-                            <div class="text-xs text-muted-foreground">
+                            <div
+                                class="text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                            >
                                 {row.lokasi_penempatan}
                             </div>
                         </TableCell>
-                        <TableCell>
-                            <div class="leading-snug font-medium">
+                        <TableCell class="px-3 whitespace-normal">
+                            <div
+                                class="leading-snug font-medium [overflow-wrap:anywhere]"
+                            >
                                 {row.pic_nama}
                             </div>
                             <div class="text-xs">
                                 {@render phone(row.pic_telp)}
                             </div>
                         </TableCell>
-                        <TableCell>
-                            <div class="font-mono text-xs font-semibold">
-                                SN: {row.serial ?? "-"}
-                            </div>
+                        <TableCell class="px-3 whitespace-normal">
+                            {#if row.serial}
+                                <div
+                                    class="font-mono text-xs font-semibold [overflow-wrap:anywhere]"
+                                >
+                                    {row.serial}
+                                </div>
+                            {/if}
                             <div
-                                class="font-mono text-[11px] text-muted-foreground"
+                                class="font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]"
                             >
-                                Kode: {row.kode}
+                                {row.kode}
                             </div>
                         </TableCell>
-                        <TableCell>
-                            <KondisiBadge nama={row.kondisi_nama} />
+                        <TableCell class="px-3 whitespace-normal">
+                            <KondisiBadge
+                                nama={row.kondisi_nama}
+                                class="whitespace-normal"
+                            />
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="px-3 whitespace-normal">
                             {formatTanggal(row.tanggal_serah)}
                         </TableCell>
                         {#if hasRowActions}
-                            <TableCell class="text-right">
+                            <TableCell class="px-3 text-right">
                                 {@render rowActions(row)}
                             </TableCell>
                         {/if}
@@ -572,7 +592,7 @@
     </div>
 
     <!-- Mobile cards -->
-    <div class="space-y-3 md:hidden">
+    <div class="space-y-3 lg:hidden">
         {#each stays.data as row (row.id)}
             <div class="rounded-2xl border bg-card p-3 shadow-xs">
                 <div class="flex items-start gap-1">

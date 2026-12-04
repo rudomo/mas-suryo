@@ -57,9 +57,9 @@
         status: "draft" | "terunggah" | "ditutup";
         status_label: string;
         perangkat_daerah_nama: string;
+        perangkat_daerah_kode: string | null;
         pic_nama: string;
         jumlah_barang: number;
-        barang_nama: string[];
     };
     type ValueOption = { value: string; label: string };
     type PdOption = { id: number; nama: string };
@@ -203,19 +203,6 @@
     function formatTanggal(iso: string | null): string {
         return iso ? dateFormat.format(new Date(iso)) : "-";
     }
-
-    /** "Router A, Switch B +3 lainnya" (the server sends at most the first two names). */
-    function ringkasBarang(row: BastRow): string {
-        if (row.jumlah_barang === 0) {
-            return "-";
-        }
-
-        const rest = row.jumlah_barang - row.barang_nama.length;
-
-        return (
-            row.barang_nama.join(", ") + (rest > 0 ? ` +${rest} lainnya` : "")
-        );
-    }
 </script>
 
 {#snippet rowActions(row: BastRow)}
@@ -247,7 +234,7 @@
 {#snippet sortLabel(label: string, key: SortKey)}
     <button
         type="button"
-        class="inline-flex items-center gap-1 uppercase"
+        class="inline-flex items-center gap-1 text-left uppercase"
         onclick={() => toggleSort(key)}
     >
         {label}
@@ -409,28 +396,30 @@
 
     <!-- Desktop table -->
     <div
-        class="hidden overflow-hidden rounded-2xl border bg-card shadow-xs md:block"
+        class="hidden overflow-hidden rounded-2xl border bg-card shadow-xs lg:block"
     >
-        <Table>
+        <Table class="table-fixed">
             <TableHeader>
                 <TableRow>
-                    <TableHead>
+                    <TableHead class="w-[26%] px-3 whitespace-normal">
                         {@render sortLabel("Nomor & Tanggal", "tanggal")}
                     </TableHead>
-                    <TableHead>
+                    <TableHead class="w-[13%] px-3 whitespace-normal">
                         {@render sortLabel("Jenis", "tipe")}
                     </TableHead>
-                    <TableHead>
-                        {@render sortLabel("Perangkat Daerah", "pd")}
+                    <TableHead class="w-[14%] px-3 whitespace-normal">
+                        {@render sortLabel("PD", "pd")}
                     </TableHead>
-                    <TableHead>
+                    <TableHead class="w-[21%] px-3 whitespace-normal">
                         {@render sortLabel("PIC", "pic")}
                     </TableHead>
-                    <TableHead>Perangkat</TableHead>
-                    <TableHead>
+                    <TableHead class="w-[12%] px-3 whitespace-normal">
+                        Perangkat
+                    </TableHead>
+                    <TableHead class="w-[14%] px-3 whitespace-normal">
                         {@render sortLabel("Status", "status")}
                     </TableHead>
-                    <TableHead class="w-16 text-right">
+                    <TableHead class="w-16 px-3 text-right">
                         <span class="sr-only">Aksi</span>
                     </TableHead>
                 </TableRow>
@@ -438,45 +427,52 @@
             <TableBody>
                 {#each basts.data as row (row.id)}
                     <TableRow>
-                        <TableCell>
-                            <div class="font-mono text-xs font-semibold">
+                        <TableCell class="px-3 whitespace-normal">
+                            <div
+                                class="font-mono text-xs font-semibold [overflow-wrap:anywhere]"
+                            >
                                 {row.nomor_bast}
                             </div>
                             <div class="text-xs text-muted-foreground">
                                 {formatTanggal(row.tanggal)}
                             </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="px-3 whitespace-normal">
                             <TipeBastBadge
                                 tipe={row.tipe}
                                 label={row.tipe_label}
+                                class="whitespace-normal"
                             />
                         </TableCell>
-                        <TableCell>
-                            <div class="leading-snug font-medium">
-                                {row.perangkat_daerah_nama}
+                        <TableCell class="px-3 whitespace-normal">
+                            <div
+                                class="truncate leading-snug font-medium"
+                                title={row.perangkat_daerah_nama}
+                            >
+                                {row.perangkat_daerah_kode ||
+                                    row.perangkat_daerah_nama}
                             </div>
                         </TableCell>
-                        <TableCell>
-                            <div class="leading-snug font-medium">
+                        <TableCell class="px-3 whitespace-normal">
+                            <div
+                                class="leading-snug font-medium [overflow-wrap:anywhere]"
+                            >
                                 {row.pic_nama}
                             </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="px-3 whitespace-normal">
                             <div class="text-xs font-semibold">
                                 {row.jumlah_barang} perangkat
                             </div>
-                            <div class="text-xs text-muted-foreground">
-                                {ringkasBarang(row)}
-                            </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell class="px-3 whitespace-normal">
                             <StatusBastBadge
                                 status={row.status}
                                 label={row.status_label}
+                                class="whitespace-normal"
                             />
                         </TableCell>
-                        <TableCell class="text-right">
+                        <TableCell class="px-3 text-right">
                             {@render rowActions(row)}
                         </TableCell>
                     </TableRow>
@@ -495,7 +491,7 @@
     </div>
 
     <!-- Mobile cards -->
-    <div class="space-y-3 md:hidden">
+    <div class="space-y-3 lg:hidden">
         {#each basts.data as row (row.id)}
             <div class="rounded-2xl border bg-card p-3 shadow-xs">
                 <div class="flex items-start justify-between gap-2">
@@ -522,13 +518,8 @@
                 <p class="text-xs text-muted-foreground">
                     PIC: {row.pic_nama}
                 </p>
-                <p class="mt-2 text-xs">
-                    <span class="font-semibold">
-                        {row.jumlah_barang} perangkat
-                    </span>
-                    <span class="text-muted-foreground">
-                        · {ringkasBarang(row)}
-                    </span>
+                <p class="mt-2 text-xs font-semibold">
+                    {row.jumlah_barang} perangkat
                 </p>
             </div>
         {:else}
