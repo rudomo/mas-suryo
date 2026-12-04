@@ -1,5 +1,5 @@
 <script module lang="ts">
-    import { index } from "@/routes/distribusi/bast";
+    import { index, show } from "@/routes/distribusi/bast";
 
     export const layout = {
         breadcrumbs: [
@@ -15,6 +15,8 @@
     import { router } from "@inertiajs/svelte";
     import ArrowDown from "@lucide/svelte/icons/arrow-down";
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
+    import Ellipsis from "@lucide/svelte/icons/ellipsis";
+    import Eye from "@lucide/svelte/icons/eye";
     import Funnel from "@lucide/svelte/icons/funnel";
     import Search from "@lucide/svelte/icons/search";
     import { untrack } from "svelte";
@@ -23,6 +25,12 @@
     import StatusBastBadge from "@/components/StatusBastBadge.svelte";
     import TipeBastBadge from "@/components/TipeBastBadge.svelte";
     import { Button } from "@/components/ui/button";
+    import {
+        DropdownMenu,
+        DropdownMenuContent,
+        DropdownMenuItem,
+        DropdownMenuTrigger,
+    } from "@/components/ui/dropdown-menu";
     import { Input } from "@/components/ui/input";
     import {
         Select,
@@ -210,6 +218,32 @@
     }
 </script>
 
+{#snippet rowActions(row: BastRow)}
+    <DropdownMenu>
+        <DropdownMenuTrigger>
+            {#snippet child({ props })}
+                <Button
+                    {...props}
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Aksi untuk {row.nomor_bast}"
+                >
+                    <Ellipsis />
+                </Button>
+            {/snippet}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" class="min-w-44 p-2">
+            <DropdownMenuItem
+                class="gap-2.5 rounded-lg px-3 py-2"
+                onSelect={() => router.visit(show(row.id).url)}
+            >
+                <Eye />
+                Lihat Detail
+            </DropdownMenuItem>
+        </DropdownMenuContent>
+    </DropdownMenu>
+{/snippet}
+
 {#snippet sortLabel(label: string, key: SortKey)}
     <button
         type="button"
@@ -396,6 +430,9 @@
                     <TableHead>
                         {@render sortLabel("Status", "status")}
                     </TableHead>
+                    <TableHead class="w-16 text-right">
+                        <span class="sr-only">Aksi</span>
+                    </TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -439,11 +476,14 @@
                                 label={row.status_label}
                             />
                         </TableCell>
+                        <TableCell class="text-right">
+                            {@render rowActions(row)}
+                        </TableCell>
                     </TableRow>
                 {:else}
                     <TableRow>
                         <TableCell
-                            colspan={6}
+                            colspan={7}
                             class="py-10 text-center text-muted-foreground"
                         >
                             {emptyText}
@@ -458,12 +498,17 @@
     <div class="space-y-3 md:hidden">
         {#each basts.data as row (row.id)}
             <div class="rounded-2xl border bg-card p-3 shadow-xs">
-                <div class="flex flex-wrap items-center gap-2">
-                    <TipeBastBadge tipe={row.tipe} label={row.tipe_label} />
-                    <StatusBastBadge
-                        status={row.status}
-                        label={row.status_label}
-                    />
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <TipeBastBadge tipe={row.tipe} label={row.tipe_label} />
+                        <StatusBastBadge
+                            status={row.status}
+                            label={row.status_label}
+                        />
+                    </div>
+                    <div class="-mt-1 -mr-1 shrink-0">
+                        {@render rowActions(row)}
+                    </div>
                 </div>
                 <p class="mt-2 font-mono text-xs font-semibold break-all">
                     {row.nomor_bast}
