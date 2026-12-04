@@ -39,6 +39,7 @@ class BastController extends Controller
             ->with([
                 'distribusiSerah.barang' => fn ($b) => $b->withTrashed()->select('id', 'nama'),
                 'distribusiKembali.barang' => fn ($b) => $b->withTrashed()->select('id', 'nama'),
+                'perangkatDaerah' => fn ($q) => $q->withTrashed()->select('id', 'kode_perangkat_daerah'),
             ])
             ->when($tipe, fn ($qb) => $qb->where('tipe', $tipe->value))
             ->when($pd, fn ($qb) => $qb->where('perangkat_daerah_id', $pd))
@@ -104,6 +105,7 @@ class BastController extends Controller
                         'status' => $b->status()->value,
                         'status_label' => $b->status()->label(),
                         'perangkat_daerah_nama' => $b->perangkat_daerah_nama,
+                        'perangkat_daerah_kode' => $b->perangkatDaerah?->kode_perangkat_daerah,
                         'pic_nama' => $b->pihak_dua_nama,
                         'jumlah_barang' => $stays->count(),
                         'barang_nama' => $names->take(2)->all(),

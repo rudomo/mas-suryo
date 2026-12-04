@@ -118,6 +118,7 @@ class PerangkatTerpasangController extends Controller
                     'kondisi_nama' => $s->barang->kondisi->kondisi,
                     'perangkat_daerah_id' => $s->perangkat_daerah_id,
                     'perangkat_daerah_nama' => $s->perangkatDaerah->nama,
+                    'perangkat_daerah_kode' => $s->perangkatDaerah->kode_perangkat_daerah,
                     'lokasi_penempatan' => $s->lokasi_penempatan,
                     'pic_nama' => $s->bastSerah->pihak_dua_nama,
                     'pic_telp' => $s->bastSerah->pic?->telp,
