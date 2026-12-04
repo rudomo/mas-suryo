@@ -15,6 +15,8 @@
     import { router } from "@inertiajs/svelte";
     import ArrowDown from "@lucide/svelte/icons/arrow-down";
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
+    import Ellipsis from "@lucide/svelte/icons/ellipsis";
+    import Eye from "@lucide/svelte/icons/eye";
     import Funnel from "@lucide/svelte/icons/funnel";
     import Search from "@lucide/svelte/icons/search";
     import Plus from "@lucide/svelte/icons/plus";
@@ -27,6 +29,12 @@
         type PasangOptions,
     } from "@/components/PasangDialog.svelte";
     import { Button } from "@/components/ui/button";
+    import {
+        DropdownMenu,
+        DropdownMenuContent,
+        DropdownMenuItem,
+        DropdownMenuTrigger,
+    } from "@/components/ui/dropdown-menu";
     import { Input } from "@/components/ui/input";
     import {
         Select,
@@ -42,7 +50,9 @@
         TableHeader,
         TableRow,
     } from "@/components/ui/table";
+    import { show as bastShow } from "@/routes/distribusi/bast";
     import { can } from "@/lib/can";
+
     type SortKey = "nama" | "pd" | "pic" | "kondisi" | "tanggal";
     type Stay = {
         id: number;
@@ -99,6 +109,10 @@
         can("distribusi.create") && pasangOptions !== null,
     );
     let pasangOpen = $state(false);
+
+    // Row actions: "Lihat BAST" now; "Tarik" is added in the penarikan stage.
+    const canViewBast = $derived(can("bast.view"));
+    const hasRowActions = $derived(canViewBast);
 
     /* ---------- list: everything is done on the server, the URL holds the state ---------- */
     let search = $state(filters.q);
@@ -233,6 +247,34 @@
         return digits.length >= 8 ? digits : null;
     }
 </script>
+
+{#snippet rowActions(row: Stay)}
+    <DropdownMenu>
+        <DropdownMenuTrigger>
+            {#snippet child({ props })}
+                <Button
+                    {...props}
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Aksi untuk {row.nama}"
+                >
+                    <Ellipsis />
+                </Button>
+            {/snippet}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" class="min-w-44 p-2">
+            {#if canViewBast}
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    onSelect={() => router.visit(bastShow(row.bast_id).url)}
+                >
+                    <Eye />
+                    Lihat BAST
+                </DropdownMenuItem>
+            {/if}
+        </DropdownMenuContent>
+    </DropdownMenu>
+{/snippet}
 
 {#snippet sortLabel(label: string, key: SortKey)}
     <button
@@ -451,6 +493,11 @@
                     <TableHead>
                         {@render sortLabel("Tanggal Serah", "tanggal")}
                     </TableHead>
+                    {#if hasRowActions}
+                        <TableHead class="w-16 text-right">
+                            <span class="sr-only">Aksi</span>
+                        </TableHead>
+                    {/if}
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -504,11 +551,16 @@
                         <TableCell>
                             {formatTanggal(row.tanggal_serah)}
                         </TableCell>
+                        {#if hasRowActions}
+                            <TableCell class="text-right">
+                                {@render rowActions(row)}
+                            </TableCell>
+                        {/if}
                     </TableRow>
                 {:else}
                     <TableRow>
                         <TableCell
-                            colspan={6}
+                            colspan={hasRowActions ? 7 : 6}
                             class="py-10 text-center text-muted-foreground"
                         >
                             {emptyText}
@@ -523,31 +575,39 @@
     <div class="space-y-3 md:hidden">
         {#each stays.data as row (row.id)}
             <div class="rounded-2xl border bg-card p-3 shadow-xs">
-                <button
-                    type="button"
-                    class="flex w-full min-w-0 items-start gap-3 text-left"
-                    aria-expanded={expandedId === row.id}
-                    onclick={() =>
-                        (expandedId = expandedId === row.id ? null : row.id)}
-                >
-                    <div class="min-w-0 flex-1">
-                        <p class="text-sm leading-snug font-semibold">
-                            {row.nama}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            {row.kategori_nama}
-                        </p>
-                        <p class="mt-2 text-xs leading-snug font-medium">
-                            {row.perangkat_daerah_nama}
-                        </p>
-                        <div class="mt-2 flex flex-wrap items-center gap-2">
-                            <span class="text-xs text-muted-foreground">
-                                {row.lokasi_penempatan}
-                            </span>
-                            <KondisiBadge nama={row.kondisi_nama} />
+                <div class="flex items-start gap-1">
+                    <button
+                        type="button"
+                        class="flex min-w-0 flex-1 items-start gap-3 text-left"
+                        aria-expanded={expandedId === row.id}
+                        onclick={() =>
+                            (expandedId =
+                                expandedId === row.id ? null : row.id)}
+                    >
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm leading-snug font-semibold">
+                                {row.nama}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                {row.kategori_nama}
+                            </p>
+                            <p class="mt-2 text-xs leading-snug font-medium">
+                                {row.perangkat_daerah_nama}
+                            </p>
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <span class="text-xs text-muted-foreground">
+                                    {row.lokasi_penempatan}
+                                </span>
+                                <KondisiBadge nama={row.kondisi_nama} />
+                            </div>
                         </div>
-                    </div>
-                </button>
+                    </button>
+                    {#if hasRowActions}
+                        <div class="-mt-1 -mr-1 shrink-0">
+                            {@render rowActions(row)}
+                        </div>
+                    {/if}
+                </div>
 
                 {#if expandedId === row.id}
                     <dl class="mt-3 grid gap-2.5 border-t pt-3 text-xs">
