@@ -85,6 +85,7 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
             ->middleware('permission:kode.manage_format')
             ->name('print_label.update_format');
     });
+    // -------------------------------------- Gudang
     Route::prefix('gudang')->name('gudang.')->group(function () {
         Route::get('perangkat', [PerangkatController::class, 'index'])
             ->middleware('permission:barang.view')
@@ -114,7 +115,7 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
             ->middleware('permission:stok.record')
             ->name('habis_pakai.mutasi');
     });
-    // -------------------------------------- DIstribusi
+    // -------------------------------------- Distribusi
     Route::prefix('distribusi')->name('distribusi.')->group(function () {
         Route::get('perangkat-terpasang', [PerangkatTerpasangController::class, 'index'])
             ->middleware('permission:distribusi.view')
@@ -128,13 +129,23 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::get('bast/{bast}', [BastController::class, 'show'])
             ->middleware('permission:bast.view')
             ->name('bast.show');
+        Route::get('bast/{bast}/edit-data', [BastController::class, 'editData'])
+            ->middleware('permission:bast.update')
+            ->name('bast.edit_data');
+        Route::patch('bast/{bast}', [BastController::class, 'update'])
+            ->middleware('permission:bast.update')
+            ->name('bast.update');
+        Route::delete('bast/{bast}', [BastController::class, 'destroy'])
+            ->middleware('permission:bast.delete_draft')
+            ->name('bast.destroy');
     });
-    // ---------------------------------------END
+    // -------------------------------------- Log
     Route::prefix('log')->name('log.')->group(function () {
         Route::get('habis-pakai', [StokMutasiController::class, 'index'])
             ->middleware('permission:habis_pakai.view')
             ->name('stok_mutasi.index');
     });
+    // -------------------------------------- Perangkat Daerah
     Route::prefix('perangkat-daerah')->name('perangkat_daerah.')->group(function () {
         Route::get('/', [PerangkatDaerahController::class, 'index'])
             ->middleware('permission:perangkat_daerah.view')

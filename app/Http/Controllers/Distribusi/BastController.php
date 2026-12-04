@@ -11,6 +11,13 @@ use App\Models\PerangkatDaerah;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Http\Requests\Distribusi\BastUpdateRequest;
+use App\Models\Pic;
+use App\Services\Distribusi\BastDraftService;
+use App\Services\Distribusi\DistribusiException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 
 class BastController extends Controller
 {
@@ -102,6 +109,8 @@ class BastController extends Controller
                         'tipe_label' => $b->tipe->label(),
                         'status' => $b->status()->value,
                         'status_label' => $b->status()->label(),
+                        'bisa_diubah' => $b->bisaDiubah(),
+                        'bisa_dihapus' => $b->bisaDihapus() && $b->tipe === TipeBast::Penyerahan,
                         'perangkat_daerah_nama' => $b->perangkat_daerah_nama,
                         'perangkat_daerah_kode' => $b->perangkatDaerah?->kode_perangkat_daerah,
                         'pic_nama' => $b->pihak_dua_nama,
@@ -143,6 +152,95 @@ class BastController extends Controller
     }
 
     /**
+     * Data for the edit dialog (JSON). The same dialog opens from the list and from the
+     * detail page, so it loads this itself instead of the list carrying every field.
+     */
+    public function editData(Bast $bast): JsonResponse
+    {
+        if (! $bast->bisaDiubah()) {
+            return response()->json(['message' => 'BAST ini tidak dapat diubah lagi.'], 422);
+        }
+
+        // All stays of a penyerahan share the same lokasi and coordinates.
+        $stay = $bast->tipe === TipeBast::Penyerahan
+            ? $bast->distribusiSerah()->orderBy('id')->first()
+            : null;
+
+        return response()->json([
+            'id' => $bast->id,
+            'nomor_bast' => $bast->nomor_bast,
+            'tipe' => $bast->tipe->value,
+            'tipe_label' => $bast->tipe->label(),
+            'perangkat_daerah_nama' => $bast->perangkat_daerah_nama,
+            'jumlah_barang' => $bast->lines()->count(),
+            'tanggal' => $bast->tanggal?->toDateString(),
+            'tempat' => $bast->tempat,
+            'catatan' => $bast->catatan,
+            'pihak_satu' => [
+                'nama' => $bast->pihak_satu_nama,
+                'nip' => $bast->pihak_satu_nip,
+                'jabatan' => $bast->pihak_satu_jabatan,
+            ],
+            'pihak_dua' => [
+                'nama' => $bast->pihak_dua_nama,
+                'nip' => $bast->pihak_dua_nip,
+                'jabatan' => $bast->pihak_dua_jabatan,
+            ],
+            'pic_id' => $bast->pic_id,
+            // False when the PIC of this BAST has since been deactivated.
+            'pic_aktif' => $bast->pic()->exists(),
+            'lokasi_penempatan' => $stay?->lokasi_penempatan,
+            'koordinat' => $this->koordinat($stay?->long_lat)['teks'] ?? null,
+            // Active PICs of this BAST's perangkat daerah only.
+            'pics' => Pic::query()
+                ->where('perangkat_daerah_id', $bast->perangkat_daerah_id)
+                ->with('user:id,name,jabatan')
+                ->get(['id', 'perangkat_daerah_id', 'user_id', 'jabatan'])
+                ->sortBy(fn (Pic $p) => $p->user->name)
+                ->map(fn (Pic $p) => [
+                    'id' => $p->id,
+                    'nama' => $p->user->name,
+                    'jabatan' => $p->jabatan ?: $p->user->jabatan,
+                ])
+                ->values(),
+        ]);
+    }
+
+    public function update(BastUpdateRequest $request, Bast $bast, BastDraftService $draft): RedirectResponse
+    {
+        try {
+            $draft->perbarui($bast, $request->dataForService());
+        } catch (DistribusiException $e) {
+            // Several problems stay in one string joined with "\n" (whitespace-pre-line).
+            throw ValidationException::withMessages(['bast' => $e->getMessage()]);
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'BAST '.$bast->nomor_bast.' diperbarui.',
+        ]);
+
+        return back();
+    }
+
+    public function destroy(Bast $bast, BastDraftService $draft): RedirectResponse
+    {
+        try {
+            $draft->hapus($bast);
+        } catch (DistribusiException $e) {
+            throw ValidationException::withMessages(['bast' => $e->getMessage()]);
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Draft BAST '.$bast->nomor_bast.' dihapus. Perangkatnya kembali ke gudang.',
+        ]);
+
+        // The detail page no longer exists after a delete, so always go to the list.
+        return to_route('distribusi.bast.index');
+    }
+
+    /**
      * Everything the detail page shows. Not routed; public so it can be checked in tinker.
      *
      * @return array<string, mixed>
@@ -169,6 +267,8 @@ class BastController extends Controller
             'tipe_label' => $bast->tipe->label(),
             'status' => $bast->status()->value,
             'status_label' => $bast->status()->label(),
+            'bisa_diubah' => $bast->bisaDiubah(),
+            'bisa_dihapus' => $bast->bisaDihapus() && $bast->tipe === TipeBast::Penyerahan,
             'tempat' => $bast->tempat,
             'catatan' => $bast->catatan,
             'perangkat_daerah_nama' => $bast->perangkat_daerah_nama,

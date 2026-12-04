@@ -115,9 +115,6 @@
     const canViewBast = $derived(can("bast.view"));
     const hasRowActions = $derived(canViewBast);
 
-    // Trial: what the "PD & Lokasi" column shows: "kode", "nama" or "keduanya".
-    let pdTampil = $state<"kode" | "nama" | "keduanya">("keduanya");
-
     /* ---------- list: everything is done on the server, the URL holds the state ---------- */
     let search = $state(filters.q);
     let kategoriFilter = $state(filters.kategori || "all");
@@ -453,16 +450,16 @@
                     <TableHead class="w-[26%] px-3 whitespace-normal">
                         {@render sortLabel("Perangkat", "nama")}
                     </TableHead>
-                    <TableHead class="w-[26%] px-3 whitespace-normal">
+                    <TableHead class="w-[30%] px-3 whitespace-normal">
                         {@render sortLabel("PD & Lokasi", "pd")}
                     </TableHead>
                     <TableHead class="w-[22%] px-3 whitespace-normal">
                         Serial / Kode
                     </TableHead>
-                    <TableHead class="w-[12%] px-3 whitespace-normal">
+                    <TableHead class="w-[10%] px-3 whitespace-normal">
                         {@render sortLabel("Kondisi", "kondisi")}
                     </TableHead>
-                    <TableHead class="w-[14%] px-3 whitespace-normal">
+                    <TableHead class="w-[12%] px-3 whitespace-normal">
                         {@render sortLabel("Tanggal Serah", "tanggal")}
                     </TableHead>
                     {#if hasRowActions}
@@ -474,8 +471,6 @@
             </TableHeader>
             <TableBody>
                 {#each stays.data as row (row.id)}
-                    {@const namaUtama =
-                        pdTampil === "nama" || !row.perangkat_daerah_kode}
                     <TableRow>
                         <TableCell class="px-3 whitespace-normal">
                             <div class="flex items-center gap-3">
@@ -496,24 +491,12 @@
                             </div>
                         </TableCell>
                         <TableCell class="px-3 whitespace-normal">
-                            {#if pdTampil !== "nama" && row.perangkat_daerah_kode}
-                                <div
-                                    class="truncate leading-snug font-medium"
-                                    title={row.perangkat_daerah_nama}
-                                >
-                                    {row.perangkat_daerah_kode}
-                                </div>
-                            {/if}
-                            {#if pdTampil !== "kode" || !row.perangkat_daerah_kode}
-                                <div
-                                    class="truncate leading-snug {namaUtama
-                                        ? 'font-medium'
-                                        : 'text-xs text-muted-foreground'}"
-                                    title={row.perangkat_daerah_nama}
-                                >
-                                    {row.perangkat_daerah_nama}
-                                </div>
-                            {/if}
+                            <div
+                                class="truncate leading-snug font-medium"
+                                title={row.perangkat_daerah_nama}
+                            >
+                                {row.perangkat_daerah_nama}
+                            </div>
                             <div
                                 class="text-xs text-muted-foreground [overflow-wrap:anywhere]"
                             >
