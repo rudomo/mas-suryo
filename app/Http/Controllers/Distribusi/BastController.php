@@ -135,4 +135,109 @@ class BastController extends Controller
                 ->get(['id', 'nama']),
         ]);
     }
+    public function show(Bast $bast): Response
+    {
+        return Inertia::render('distribusi/BastDetail', [
+            'bast' => $this->detail($bast),
+        ]);
+    }
+
+    /**
+     * Everything the detail page shows. Not routed; public so it can be checked in tinker.
+     *
+     * @return array<string, mixed>
+     */
+    public function detail(Bast $bast): array
+    {
+        $bast->loadMissing('penutup:id,name');
+
+        // The device rows depend on the BAST type (see Bast::lines()).
+        $stays = $bast->lines()
+            ->with([
+                'barang' => fn ($q) => $q->withTrashed()->with('kategoriBarang:id,nama,icon'),
+                'kondisiSerah:id,kondisi',
+                'kondisiKembali:id,kondisi',
+            ])
+            ->orderBy('id')
+            ->get();
+
+        return [
+            'id' => $bast->id,
+            'nomor_bast' => $bast->nomor_bast,
+            'tanggal' => $bast->tanggal?->toDateString(),
+            'tipe' => $bast->tipe->value,
+            'tipe_label' => $bast->tipe->label(),
+            'status' => $bast->status()->value,
+            'status_label' => $bast->status()->label(),
+            'tempat' => $bast->tempat,
+            'catatan' => $bast->catatan,
+            'perangkat_daerah_nama' => $bast->perangkat_daerah_nama,
+            'pihak_satu' => [
+                'nama' => $bast->pihak_satu_nama,
+                'nip' => $bast->pihak_satu_nip,
+                'jabatan' => $bast->pihak_satu_jabatan,
+            ],
+            'pihak_dua' => [
+                'nama' => $bast->pihak_dua_nama,
+                'nip' => $bast->pihak_dua_nip,
+                'jabatan' => $bast->pihak_dua_jabatan,
+            ],
+            // The storage path stays private; only descriptive fields are sent.
+            'file' => $bast->file_path !== null
+                ? [
+                    'nama' => $bast->file_nama,
+                    'mime' => $bast->file_mime,
+                    'ukuran' => $bast->file_ukuran,
+                ]
+                : null,
+            'ditutup' => $bast->closed_at !== null
+                ? [
+                    'pada' => $bast->closed_at->toIso8601String(),
+                    'oleh' => $bast->penutup?->name,
+                ]
+                : null,
+            'perangkat' => $stays->map(fn (DistribusiBarang $s) => [
+                'id' => $s->id,
+                'barang_id' => $s->barang_id,
+                'nama' => $s->barang?->nama ?? '-',
+                'kategori_nama' => $s->barang?->kategoriBarang?->nama,
+                'kategori_icon' => $s->barang?->kategoriBarang?->icon,
+                'serial' => $s->barang?->serial,
+                'kode' => $s->barang?->kode,
+                'kondisi_serah' => $s->kondisiSerah?->kondisi,
+                'kondisi_kembali' => $s->kondisiKembali?->kondisi,
+                'tanggal_serah' => $s->tanggal_serah?->toDateString(),
+                'tanggal_kembali' => $s->tanggal_kembali?->toDateString(),
+                'lokasi_penempatan' => $s->lokasi_penempatan,
+                'koordinat' => $this->koordinat($s->long_lat),
+                'catatan' => $s->catatan,
+            ])->values(),
+        ];
+    }
+
+    /**
+     * The database stores "longitude,latitude"; people read "latitude, longitude".
+     * Returns the display text and a Google Maps link, or null when there is no valid value.
+     *
+     * @return array{teks: string, url: string}|null
+     */
+    private function koordinat(?string $longLat): ?array
+    {
+        if ($longLat === null) {
+            return null;
+        }
+
+        $parts = array_map('trim', explode(',', $longLat));
+
+        if (count($parts) !== 2 || ! is_numeric($parts[0]) || ! is_numeric($parts[1])) {
+            return null;
+        }
+
+        [$lng, $lat] = $parts;
+
+        return [
+            'teks' => $lat.', '.$lng,
+            'url' => 'https://www.google.com/maps?q='.$lat.','.$lng,
+        ];
+    }
 }

@@ -125,6 +125,9 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::get('bast', [BastController::class, 'index'])
             ->middleware('permission:bast.view')
             ->name('bast.index');
+        Route::get('bast/{bast}', [BastController::class, 'show'])
+            ->middleware('permission:bast.view')
+            ->name('bast.show');
     });
     // ---------------------------------------END
     Route::prefix('log')->name('log.')->group(function () {
