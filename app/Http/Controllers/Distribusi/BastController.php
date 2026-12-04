@@ -40,6 +40,7 @@ class BastController extends Controller
                 'distribusiSerah',
                 'distribusiKembali',
                 'perangkatDaerah' => fn ($q) => $q->withTrashed()->select('id', 'kode_perangkat_daerah'),
+                'pic' => fn ($q) => $q->withTrashed()->select('id', 'telp'),
             ])
             ->when($tipe, fn ($qb) => $qb->where('tipe', $tipe->value))
             ->when($pd, fn ($qb) => $qb->where('perangkat_daerah_id', $pd))
@@ -104,6 +105,7 @@ class BastController extends Controller
                         'perangkat_daerah_nama' => $b->perangkat_daerah_nama,
                         'perangkat_daerah_kode' => $b->perangkatDaerah?->kode_perangkat_daerah,
                         'pic_nama' => $b->pihak_dua_nama,
+                        'pic_telp' => $b->pic?->telp,
                         'jumlah_barang' => $stays->count(),
                     ];
                 })->values(),

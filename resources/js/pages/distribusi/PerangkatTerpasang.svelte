@@ -50,7 +50,7 @@
         TableHeader,
         TableRow,
     } from "@/components/ui/table";
-    import { show as bastShow } from "@/routes/distribusi/bast";
+    import { index as bastIndex } from "@/routes/distribusi/bast";
     import { can } from "@/lib/can";
 
     type SortKey = "nama" | "pd" | "pic" | "kondisi" | "tanggal";
@@ -114,6 +114,9 @@
     // Row actions: "Lihat BAST" now; "Tarik" is added in the penarikan stage.
     const canViewBast = $derived(can("bast.view"));
     const hasRowActions = $derived(canViewBast);
+
+    // Trial: what the "PD & Lokasi" column shows: "kode", "nama" or "keduanya".
+    let pdTampil = $state<"kode" | "nama" | "keduanya">("keduanya");
 
     /* ---------- list: everything is done on the server, the URL holds the state ---------- */
     let search = $state(filters.q);
@@ -232,21 +235,6 @@
     function formatTanggal(iso: string | null): string {
         return iso ? dateFormat.format(new Date(iso)) : "-";
     }
-
-    /** Digits for wa.me: strips spaces, dashes and +; a leading 0 becomes 62. Null when too short. */
-    function waNumber(telp: string | null): string | null {
-        if (!telp) {
-            return null;
-        }
-
-        let digits = telp.replace(/\D/g, "");
-
-        if (digits.startsWith("0")) {
-            digits = "62" + digits.slice(1);
-        }
-
-        return digits.length >= 8 ? digits : null;
-    }
 </script>
 
 {#snippet rowActions(row: Stay)}
@@ -267,7 +255,8 @@
             {#if canViewBast}
                 <DropdownMenuItem
                     class="gap-2.5 rounded-lg px-3 py-2"
-                    onSelect={() => router.visit(bastShow(row.bast_id).url)}
+                    onSelect={() =>
+                        router.visit(bastIndex({ query: { q: row.kode } }).url)}
                 >
                     <Eye />
                     Lihat BAST
@@ -292,23 +281,6 @@
             {/if}
         {/if}
     </button>
-{/snippet}
-
-{#snippet phone(telp: string | null)}
-    {@const wa = waNumber(telp)}
-    {#if wa}
-        <a
-            href="https://wa.me/{wa}"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="font-mono hover:underline"
-            aria-label="Buka WhatsApp {telp}"
-        >
-            {telp}
-        </a>
-    {:else}
-        <span class="font-mono">{telp ?? "-"}</span>
-    {/if}
 {/snippet}
 
 <AppHead title="Perangkat Terpasang" />
@@ -478,22 +450,19 @@
         <Table class="table-fixed">
             <TableHeader>
                 <TableRow>
-                    <TableHead class="w-[24%] px-3 whitespace-normal">
+                    <TableHead class="w-[26%] px-3 whitespace-normal">
                         {@render sortLabel("Perangkat", "nama")}
                     </TableHead>
-                    <TableHead class="w-[20%] px-3 whitespace-normal">
+                    <TableHead class="w-[26%] px-3 whitespace-normal">
                         {@render sortLabel("PD & Lokasi", "pd")}
                     </TableHead>
-                    <TableHead class="w-[17%] px-3 whitespace-normal">
-                        {@render sortLabel("PIC", "pic")}
-                    </TableHead>
-                    <TableHead class="w-[20%] px-3 whitespace-normal">
+                    <TableHead class="w-[22%] px-3 whitespace-normal">
                         Serial / Kode
                     </TableHead>
-                    <TableHead class="w-[9%] px-3 whitespace-normal">
+                    <TableHead class="w-[12%] px-3 whitespace-normal">
                         {@render sortLabel("Kondisi", "kondisi")}
                     </TableHead>
-                    <TableHead class="w-[10%] px-3 whitespace-normal">
+                    <TableHead class="w-[14%] px-3 whitespace-normal">
                         {@render sortLabel("Tanggal Serah", "tanggal")}
                     </TableHead>
                     {#if hasRowActions}
@@ -505,6 +474,8 @@
             </TableHeader>
             <TableBody>
                 {#each stays.data as row (row.id)}
+                    {@const namaUtama =
+                        pdTampil === "nama" || !row.perangkat_daerah_kode}
                     <TableRow>
                         <TableCell class="px-3 whitespace-normal">
                             <div class="flex items-center gap-3">
@@ -525,27 +496,28 @@
                             </div>
                         </TableCell>
                         <TableCell class="px-3 whitespace-normal">
-                            <div
-                                class="truncate leading-snug font-medium"
-                                title={row.perangkat_daerah_nama}
-                            >
-                                {row.perangkat_daerah_kode ||
-                                    row.perangkat_daerah_nama}
-                            </div>
+                            {#if pdTampil !== "nama" && row.perangkat_daerah_kode}
+                                <div
+                                    class="truncate leading-snug font-medium"
+                                    title={row.perangkat_daerah_nama}
+                                >
+                                    {row.perangkat_daerah_kode}
+                                </div>
+                            {/if}
+                            {#if pdTampil !== "kode" || !row.perangkat_daerah_kode}
+                                <div
+                                    class="truncate leading-snug {namaUtama
+                                        ? 'font-medium'
+                                        : 'text-xs text-muted-foreground'}"
+                                    title={row.perangkat_daerah_nama}
+                                >
+                                    {row.perangkat_daerah_nama}
+                                </div>
+                            {/if}
                             <div
                                 class="text-xs text-muted-foreground [overflow-wrap:anywhere]"
                             >
                                 {row.lokasi_penempatan}
-                            </div>
-                        </TableCell>
-                        <TableCell class="px-3 whitespace-normal">
-                            <div
-                                class="leading-snug font-medium [overflow-wrap:anywhere]"
-                            >
-                                {row.pic_nama}
-                            </div>
-                            <div class="text-xs">
-                                {@render phone(row.pic_telp)}
                             </div>
                         </TableCell>
                         <TableCell class="px-3 whitespace-normal">
@@ -580,7 +552,7 @@
                 {:else}
                     <TableRow>
                         <TableCell
-                            colspan={hasRowActions ? 7 : 6}
+                            colspan={hasRowActions ? 6 : 5}
                             class="py-10 text-center text-muted-foreground"
                         >
                             {emptyText}
@@ -631,16 +603,6 @@
 
                 {#if expandedId === row.id}
                     <dl class="mt-3 grid gap-2.5 border-t pt-3 text-xs">
-                        <div class="flex flex-col gap-1">
-                            <dt class="text-muted-foreground">PIC</dt>
-                            <dd class="font-medium">{row.pic_nama}</dd>
-                        </div>
-                        <div class="flex flex-col gap-1">
-                            <dt class="text-muted-foreground">Telepon PIC</dt>
-                            <dd class="font-medium">
-                                {@render phone(row.pic_telp)}
-                            </dd>
-                        </div>
                         <div class="flex flex-col gap-1">
                             <dt class="text-muted-foreground">Serial Number</dt>
                             <dd class="font-mono font-medium break-all">

@@ -59,6 +59,7 @@
         perangkat_daerah_nama: string;
         perangkat_daerah_kode: string | null;
         pic_nama: string;
+        pic_telp: string | null;
         jumlah_barang: number;
     };
     type ValueOption = { value: string; label: string };
@@ -203,6 +204,21 @@
     function formatTanggal(iso: string | null): string {
         return iso ? dateFormat.format(new Date(iso)) : "-";
     }
+
+    /** Digits for wa.me: strips spaces, dashes and +; a leading 0 becomes 62. Null when too short. */
+    function waNumber(telp: string | null): string | null {
+        if (!telp) {
+            return null;
+        }
+
+        let digits = telp.replace(/\D/g, "");
+
+        if (digits.startsWith("0")) {
+            digits = "62" + digits.slice(1);
+        }
+
+        return digits.length >= 8 ? digits : null;
+    }
 </script>
 
 {#snippet rowActions(row: BastRow)}
@@ -246,6 +262,23 @@
             {/if}
         {/if}
     </button>
+{/snippet}
+
+{#snippet phone(telp: string | null)}
+    {@const wa = waNumber(telp)}
+    {#if wa}
+        <a
+            href="https://wa.me/{wa}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-mono hover:underline"
+            aria-label="Buka WhatsApp {telp}"
+        >
+            {telp}
+        </a>
+    {:else}
+        <span class="font-mono">{telp ?? "-"}</span>
+    {/if}
 {/snippet}
 
 <AppHead title="BAST" />
@@ -459,6 +492,9 @@
                             >
                                 {row.pic_nama}
                             </div>
+                            <div class="text-xs">
+                                {@render phone(row.pic_telp)}
+                            </div>
                         </TableCell>
                         <TableCell class="px-3 whitespace-normal">
                             <div class="text-xs font-semibold">
@@ -517,6 +553,9 @@
                 </p>
                 <p class="text-xs text-muted-foreground">
                     PIC: {row.pic_nama}
+                </p>
+                <p class="text-xs">
+                    {@render phone(row.pic_telp)}
                 </p>
                 <p class="mt-2 text-xs font-semibold">
                     {row.jumlah_barang} perangkat
