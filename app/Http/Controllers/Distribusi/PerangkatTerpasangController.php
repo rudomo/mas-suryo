@@ -9,6 +9,7 @@ use App\Models\DistribusiBarang;
 use App\Models\KategoriBarang;
 use App\Models\Kondisi;
 use App\Models\PerangkatDaerah;
+use App\Models\Pic;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -142,10 +143,12 @@ class PerangkatTerpasangController extends Controller
                 ->get(['id', 'nama', 'icon']),
             'kondisiOptions' => Kondisi::query()->orderBy('id')->get(['id', 'kondisi']),
             // Only perangkat daerah that currently hold a device.
-            'pdOptions' => PerangkatDaerah::query()
+                'pdOptions' => PerangkatDaerah::query()
                 ->whereIn('id', DistribusiBarang::query()->aktif()->select('perangkat_daerah_id'))
                 ->orderBy('nama')
                 ->get(['id', 'nama']),
+            // Only for people who may create a penyerahan.
+            'pasangOptions' => $request->user()?->can('distribusi.create') ? $this->pasangOptions() : null,
         ]);
     }
     public function store(PasangRequest $request, PenyerahanService $penyerahan): RedirectResponse
@@ -153,9 +156,10 @@ class PerangkatTerpasangController extends Controller
         try {
             $bast = $penyerahan->buat($request->user(), $request->dataForService());
         } catch (DistribusiException $e) {
-            // Several problems are joined with "\n"; the dialog shows them under one key.
+            // Inertia shares only the first message per key, so several problems stay in one
+            // string joined with "\n"; the dialog shows it with whitespace-pre-line.
             throw ValidationException::withMessages([
-                'pasang' => array_values(array_filter(explode("\n", $e->getMessage()))),
+                'pasang' => $e->getMessage(),
             ]);
         }
 
@@ -165,5 +169,54 @@ class PerangkatTerpasangController extends Controller
         ]);
 
         return back();
+    }
+
+    /**
+     * Lists for the Pasang dialog: devices that may be installed, all perangkat daerah,
+     * and the active PICs.
+     *
+     * @return array{barangs: mixed, perangkatDaerahs: mixed, pics: mixed}
+     */
+    private function pasangOptions(): array
+    {
+        return [
+            'barangs' => Barang::query()
+                ->diGudang()
+                ->whereHas('kondisi', fn ($k) => $k->where('kondisi', Kondisi::BAIK))
+                ->whereDoesntHave('distribusiAktif')
+                ->with('kategoriBarang:id,nama')
+                ->orderBy('nama')
+                ->orderBy('id')
+                ->get(['id', 'kategori_barang_id', 'nama', 'serial', 'kode'])
+                ->map(fn (Barang $b) => [
+                    'id' => $b->id,
+                    'nama' => $b->nama,
+                    'serial' => $b->serial,
+                    'kode' => $b->kode,
+                    'kategori_nama' => $b->kategoriBarang->nama,
+                ])
+                ->values(),
+            'perangkatDaerahs' => PerangkatDaerah::query()
+                ->orderBy('nama')
+                ->get(['id', 'nama', 'kode_perangkat_daerah'])
+                ->map(fn (PerangkatDaerah $p) => [
+                    'id' => $p->id,
+                    'nama' => $p->nama,
+                    'kode' => $p->kode_perangkat_daerah,
+                ])
+                ->values(),
+            // Soft-deleted PICs (placement ended) are excluded by the model's scope.
+            'pics' => Pic::query()
+                ->with('user:id,name,jabatan')
+                ->get(['id', 'perangkat_daerah_id', 'user_id', 'jabatan'])
+                ->sortBy(fn (Pic $p) => $p->user->name)
+                ->map(fn (Pic $p) => [
+                    'id' => $p->id,
+                    'perangkat_daerah_id' => $p->perangkat_daerah_id,
+                    'nama' => $p->user->name,
+                    'jabatan' => $p->jabatan ?: $p->user->jabatan,
+                ])
+                ->values(),
+        ];
     }
 }

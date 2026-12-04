@@ -17,11 +17,15 @@
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
     import Funnel from "@lucide/svelte/icons/funnel";
     import Search from "@lucide/svelte/icons/search";
+    import Plus from "@lucide/svelte/icons/plus";
     import { untrack } from "svelte";
     import AppHead from "@/components/AppHead.svelte";
     import CategoryIcon from "@/components/CategoryIcon.svelte";
     import DataPagination from "@/components/DataPagination.svelte";
     import KondisiBadge from "@/components/KondisiBadge.svelte";
+    import PasangDialog, {
+        type PasangOptions,
+    } from "@/components/PasangDialog.svelte";
     import { Button } from "@/components/ui/button";
     import { Input } from "@/components/ui/input";
     import {
@@ -38,7 +42,7 @@
         TableHeader,
         TableRow,
     } from "@/components/ui/table";
-
+    import { can } from "@/lib/can";
     type SortKey = "nama" | "pd" | "pic" | "kondisi" | "tanggal";
     type Stay = {
         id: number;
@@ -69,6 +73,7 @@
         kategoriOptions,
         kondisiOptions,
         pdOptions,
+        pasangOptions = null,
     }: {
         stays: {
             data: Stay[];
@@ -87,7 +92,13 @@
         kategoriOptions: KategoriOption[];
         kondisiOptions: KondisiOption[];
         pdOptions: PdOption[];
+        pasangOptions?: PasangOptions | null;
     } = $props();
+
+    const canPasang = $derived(
+        can("distribusi.create") && pasangOptions !== null,
+    );
+    let pasangOpen = $state(false);
 
     /* ---------- list: everything is done on the server, the URL holds the state ---------- */
     let search = $state(filters.q);
@@ -260,13 +271,25 @@
 <AppHead title="Perangkat Terpasang" />
 
 <div class="flex flex-1 flex-col gap-4 p-4">
-    <div>
-        <h1 class="text-xl font-semibold tracking-tight">
-            Perangkat Terpasang
-        </h1>
-        <p class="text-sm text-muted-foreground">
-            Perangkat yang sedang berada di perangkat daerah.
-        </p>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-semibold tracking-tight">
+                Perangkat Terpasang
+            </h1>
+            <p class="text-sm text-muted-foreground">
+                Perangkat yang sedang berada di perangkat daerah.
+            </p>
+        </div>
+        {#if canPasang && pasangOptions}
+            <Button
+                onclick={() => (pasangOpen = true)}
+                data-test="pasang-button"
+            >
+                <Plus />
+                Pasang
+            </Button>
+            <PasangDialog bind:open={pasangOpen} options={pasangOptions} />
+        {/if}
     </div>
 
     <div class="rounded-2xl border bg-card p-3.5 shadow-xs sm:p-4">
