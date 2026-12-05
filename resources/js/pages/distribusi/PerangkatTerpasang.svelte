@@ -52,6 +52,10 @@
     } from "@/components/ui/table";
     import { index as bastIndex } from "@/routes/distribusi/bast";
     import { can } from "@/lib/can";
+    import Pencil from "@lucide/svelte/icons/pencil";
+    import Trash2 from "@lucide/svelte/icons/trash-2";
+    import TerpasangEditDialog from "@/components/TerpasangEditDialog.svelte";
+    import TerpasangHapusDialog from "@/components/TerpasangHapusDialog.svelte";
 
     type SortKey = "nama" | "pd" | "pic" | "kondisi" | "tanggal";
     type Stay = {
@@ -68,11 +72,17 @@
         perangkat_daerah_nama: string;
         perangkat_daerah_kode: string | null;
         lokasi_penempatan: string;
+        koordinat: string | null;
+        catatan: string | null;
         pic_nama: string;
         pic_telp: string | null;
         tanggal_serah: string | null;
         bast_id: number;
         nomor_bast: string;
+        bast_status: "draft" | "terunggah" | "ditutup";
+        bisa_ubah_kondisi: boolean;
+        bisa_dihapus: boolean;
+        jumlah_item_bast: number;
     };
     type KategoriOption = { id: number; nama: string; icon: string | null };
     type KondisiOption = { id: number; kondisi: string };
@@ -114,9 +124,16 @@
     );
     let pasangOpen = $state(false);
 
-    // Row actions: "Lihat BAST" now; "Tarik" is added in the penarikan stage.
+    // Row actions: "Lihat BAST", "Edit" and "Hapus"; "Tarik" is added in the penarikan stage.
     const canViewBast = $derived(can("bast.view"));
-    const hasRowActions = $derived(canViewBast);
+    const canUpdate = $derived(can("distribusi.update"));
+    const canDelete = $derived(can("distribusi.delete"));
+    const hasRowActions = $derived(canViewBast || canUpdate || canDelete);
+
+    let editOpen = $state(false);
+    let editTarget = $state<Stay | null>(null);
+    let hapusOpen = $state(false);
+    let hapusTarget = $state<Stay | null>(null);
 
     /* ---------- list: everything is done on the server, the URL holds the state ---------- */
     let search = $state(filters.q);
@@ -262,9 +279,38 @@
                     Lihat BAST
                 </DropdownMenuItem>
             {/if}
+            {#if canUpdate}
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    onSelect={() => {
+                        editTarget = row;
+                        editOpen = true;
+                    }}
+                >
+                    <Pencil />
+                    Edit
+                </DropdownMenuItem>
+            {/if}
+            {#if canDelete}
+                <DropdownMenuItem
+                    variant="destructive"
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    disabled={!row.bisa_dihapus}
+                    onSelect={() => {
+                        hapusTarget = row;
+                        hapusOpen = true;
+                    }}
+                >
+                    <Trash2 />
+                    Hapus
+                </DropdownMenuItem>
+            {/if}
         </DropdownMenuContent>
     </DropdownMenu>
 {/snippet}
+
+<TerpasangEditDialog bind:open={editOpen} stay={editTarget} {kondisiOptions} />
+<TerpasangHapusDialog bind:open={hapusOpen} stay={hapusTarget} />
 
 {#snippet sortLabel(label: string, key: SortKey)}
     <button

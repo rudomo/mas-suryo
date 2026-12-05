@@ -111,6 +111,12 @@ class PerangkatTerpasangController extends Controller
         };
 
         $paginator = $query->orderBy('distribusi_barangs.id')->paginate($perPage);
+        // How many devices each listed BAST has; deleting the last one deletes the BAST too.
+        $jumlahItem = DistribusiBarang::query()
+            ->whereIn('bast_serah_id', $paginator->getCollection()->pluck('bast_serah_id')->unique())
+            ->selectRaw('bast_serah_id, count(*) as jumlah')
+            ->groupBy('bast_serah_id')
+            ->pluck('jumlah', 'bast_serah_id');
 
         return Inertia::render('distribusi/PerangkatTerpasang', [
                         'stays' => [
@@ -139,6 +145,7 @@ class PerangkatTerpasangController extends Controller
                     // Kondisi can change until the BAST is closed; delete only while it is a draft.
                     'bisa_ubah_kondisi' => $s->bastSerah->status() !== StatusBast::Ditutup,
                     'bisa_dihapus' => $s->bastSerah->bisaDihapus(),
+                    'jumlah_item_bast' => (int) ($jumlahItem[$s->bast_serah_id] ?? 1),
                 ])->values(),
                 'total' => $paginator->total(),
                 'current_page' => $paginator->currentPage(),

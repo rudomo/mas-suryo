@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Form } from "@inertiajs/svelte";
     import BastController from "@/actions/App/Http/Controllers/Distribusi/BastController";
+    import InputError from "@/components/InputError.svelte";
     import { Alert, AlertDescription } from "@/components/ui/alert";
     import { Button } from "@/components/ui/button";
     import {
@@ -11,6 +12,8 @@
         DialogHeader,
         DialogTitle,
     } from "@/components/ui/dialog";
+    import { Label } from "@/components/ui/label";
+    import { Textarea } from "@/components/ui/textarea";
 
     let {
         open = $bindable(false),
@@ -61,6 +64,21 @@
                             </AlertDescription>
                         </Alert>
                     {/if}
+
+                    <div class="grid gap-2">
+                        <Label for="bast-hapus-alasan">Alasan (opsional)</Label>
+                        <Textarea
+                            id="bast-hapus-alasan"
+                            name="catatan"
+                            maxlength={1000}
+                            rows={3}
+                            placeholder="Mis. dibatalkan, salah input"
+                        />
+                        <p class="text-xs text-muted-foreground">
+                            Alasan tersimpan di log.
+                        </p>
+                        <InputError message={errors.catatan} />
+                    </div>
 
                     <DialogFooter>
                         <Button
