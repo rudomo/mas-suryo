@@ -123,6 +123,12 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::post('perangkat-terpasang', [PerangkatTerpasangController::class, 'store'])
             ->middleware('permission:distribusi.create')
             ->name('terpasang.store');
+        Route::patch('perangkat-terpasang/{stay}', [PerangkatTerpasangController::class, 'update'])
+            ->middleware('permission:distribusi.update')
+            ->name('terpasang.update');
+        Route::delete('perangkat-terpasang/{stay}', [PerangkatTerpasangController::class, 'destroy'])
+            ->middleware('permission:distribusi.delete')
+            ->name('terpasang.destroy');
         Route::get('bast', [BastController::class, 'index'])
             ->middleware('permission:bast.view')
             ->name('bast.index');

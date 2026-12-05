@@ -234,8 +234,12 @@ class BastController extends Controller
 
     public function destroy(Request $request, Bast $bast, BastDraftService $draft): RedirectResponse
     {
+        $data = $request->validate([
+            'catatan' => ['nullable', 'string', 'max:1000'],
+        ]);
+
         try {
-            $draft->hapus($bast);
+            $draft->hapus($bast, $request->user(), $data['catatan'] ?? null);
         } catch (DistribusiException $e) {
             throw ValidationException::withMessages(['bast' => $e->getMessage()]);
         }

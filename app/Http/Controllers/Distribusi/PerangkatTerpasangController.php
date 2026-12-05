@@ -16,6 +16,11 @@ use Inertia\Response;
 use App\Http\Requests\Distribusi\PasangRequest;
 use App\Services\Distribusi\DistribusiException;
 use App\Services\Distribusi\PenyerahanService;
+use App\Enums\StatusBast;
+use App\Http\Requests\Distribusi\TerpasangHapusRequest;
+use App\Http\Requests\Distribusi\TerpasangUpdateRequest;
+use App\Services\Distribusi\BastDraftService;
+use App\Services\Distribusi\DistribusiBarangService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
 
@@ -46,7 +51,8 @@ class PerangkatTerpasangController extends Controller
                 'barang.kategoriBarang:id,nama,icon',
                 'barang.kondisi:id,kondisi',
                 'perangkatDaerah:id,nama,kode_perangkat_daerah',
-                'bastSerah:id,nomor_bast,pic_id,pihak_dua_nama',
+                // 'bastSerah:id,nomor_bast,pic_id,pihak_dua_nama',
+                'bastSerah:id,nomor_bast,pic_id,pihak_dua_nama,file_path,closed_at',
                 // The PIC may have been moved away (soft-deleted); the phone is still shown.
                 'bastSerah.pic' => fn ($q) => $q->withTrashed()->select('id', 'telp'),
             ])
@@ -107,7 +113,7 @@ class PerangkatTerpasangController extends Controller
         $paginator = $query->orderBy('distribusi_barangs.id')->paginate($perPage);
 
         return Inertia::render('distribusi/PerangkatTerpasang', [
-            'stays' => [
+                        'stays' => [
                 'data' => $paginator->getCollection()->map(fn (DistribusiBarang $s) => [
                     'id' => $s->id,
                     'barang_id' => $s->barang_id,
@@ -122,11 +128,17 @@ class PerangkatTerpasangController extends Controller
                     'perangkat_daerah_nama' => $s->perangkatDaerah->nama,
                     'perangkat_daerah_kode' => $s->perangkatDaerah->kode_perangkat_daerah,
                     'lokasi_penempatan' => $s->lokasi_penempatan,
+                    'koordinat' => $this->koordinatTeks($s->long_lat),
+                    'catatan' => $s->catatan,
                     'pic_nama' => $s->bastSerah->pihak_dua_nama,
                     'pic_telp' => $s->bastSerah->pic?->telp,
                     'tanggal_serah' => $s->tanggal_serah?->toDateString(),
                     'bast_id' => $s->bast_serah_id,
                     'nomor_bast' => $s->bastSerah->nomor_bast,
+                    'bast_status' => $s->bastSerah->status()->value,
+                    // Kondisi can change until the BAST is closed; delete only while it is a draft.
+                    'bisa_ubah_kondisi' => $s->bastSerah->status() !== StatusBast::Ditutup,
+                    'bisa_dihapus' => $s->bastSerah->bisaDihapus(),
                 ])->values(),
                 'total' => $paginator->total(),
                 'current_page' => $paginator->currentPage(),
@@ -151,7 +163,7 @@ class PerangkatTerpasangController extends Controller
                 ->get(['id', 'nama', 'icon']),
             'kondisiOptions' => Kondisi::query()->orderBy('id')->get(['id', 'kondisi']),
             // Only perangkat daerah that currently hold a device.
-                'pdOptions' => PerangkatDaerah::query()
+            'pdOptions' => PerangkatDaerah::query()
                 ->whereIn('id', DistribusiBarang::query()->aktif()->select('perangkat_daerah_id'))
                 ->orderBy('nama')
                 ->get(['id', 'nama']),
@@ -159,6 +171,57 @@ class PerangkatTerpasangController extends Controller
             'pasangOptions' => $request->user()?->can('distribusi.create') ? $this->pasangOptions() : null,
         ]);
     }
+
+    public function update(TerpasangUpdateRequest $request, DistribusiBarang $stay, DistribusiBarangService $service): RedirectResponse
+    {
+        try {
+            $service->ubah($stay, $request->user(), $request->dataForService());
+        } catch (DistribusiException $e) {
+            throw ValidationException::withMessages(['terpasang' => $e->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Perangkat diperbarui.']);
+
+        return back();
+    }
+
+    public function destroy(TerpasangHapusRequest $request, DistribusiBarang $stay, BastDraftService $draft): RedirectResponse
+    {
+        $bastId = $stay->bast_serah_id;
+
+        try {
+            $draft->hapusItem($stay, $request->user(), (string) $request->input('catatan'));
+        } catch (DistribusiException $e) {
+            throw ValidationException::withMessages(['terpasang' => $e->getMessage()]);
+        }
+
+        $bastAda = Bast::query()->whereKey($bastId)->exists();
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => $bastAda
+                ? 'Perangkat dihapus dari BAST dan dikembalikan ke gudang.'
+                : 'Perangkat dihapus. Itu perangkat terakhir, jadi draft BAST-nya ikut dihapus.',
+        ]);
+
+        // With its last device gone the BAST no longer exists, so a list filtered on it is empty.
+        return $bastAda ? back() : to_route('distribusi.terpasang.index');
+    }
+
+    /** "longitude,latitude" as stored, shown as "latitude, longitude". */
+    private function koordinatTeks(?string $longLat): ?string
+    {
+        if ($longLat === null) {
+            return null;
+        }
+
+        $parts = array_map('trim', explode(',', $longLat));
+
+        return count($parts) === 2 && is_numeric($parts[0]) && is_numeric($parts[1])
+            ? $parts[1].', '.$parts[0]
+            : null;
+    }
+
     public function store(PasangRequest $request, PenyerahanService $penyerahan): RedirectResponse
     {
         try {

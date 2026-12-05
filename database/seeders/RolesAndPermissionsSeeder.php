@@ -35,7 +35,7 @@ class RolesAndPermissionsSeeder extends Seeder
     public const TEKNISI_PERMISSIONS = [
         'barang.view', 'barang.create', 'barang.update',
         'habis_pakai.view', 'habis_pakai.create', 'habis_pakai.update', 'stok.record',
-        'distribusi.view', 'distribusi.create', 'distribusi.update', 'distribusi.print',
+        'distribusi.view', 'distribusi.create', 'distribusi.update', 'distribusi.delete', 'distribusi.print',
         'bast.view', 'bast.update', 'bast.close', 'bast.delete_draft', 'bast.print',
         'perangkat_daerah.view',
         'pic.view', 'pic.invite', 'pic.revoke_invite',

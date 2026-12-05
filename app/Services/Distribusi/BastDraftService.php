@@ -10,6 +10,7 @@ use App\Models\DistribusiBarang;
 use App\Models\Pic;
 use App\Models\RiwayatKondisi;
 use App\Models\User;
+use App\Models\PerubahanPerangkat;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -107,9 +108,15 @@ class BastDraftService
      *
      * @throws DistribusiException
      */
-    public function hapus(Bast $bast): void
+    /**
+     * Menghapus BAST draft penyerahan: baris barangnya dihapus dan barangnya kembali ke gudang.
+     * Log penghapusan (satu baris per perangkat) satu-satunya jejak yang tersisa.
+     *
+     * @throws DistribusiException
+     */
+    public function hapus(Bast $bast, User $oleh, ?string $alasan = null): void
     {
-        DB::transaction(function () use ($bast): void {
+        DB::transaction(function () use ($bast, $oleh, $alasan): void {
             $bast = $this->kunciDraft($bast);
 
             if ($bast->tipe !== TipeBast::Penyerahan) {
@@ -126,6 +133,12 @@ class BastDraftService
                 throw new DistribusiException('BAST ini tidak dapat dihapus karena sudah ada riwayat kondisi yang tercatat pada barangnya.');
             }
 
+            $alasan = $this->bersihkan($alasan);
+
+            foreach ($stays as $stay) {
+                $this->catatHapus(PerubahanPerangkat::HAPUS_BAST, $bast, $stay, $oleh, $alasan);
+            }
+
             Barang::withTrashed()
                 ->whereIn('id', $stays->pluck('barang_id'))
                 ->update(['perangkat_daerah_id' => null]);
@@ -133,6 +146,69 @@ class BastDraftService
             $bast->distribusiSerah()->delete();
             $bast->delete();
         });
+    }
+
+    /**
+     * Menghapus satu perangkat dari BAST draft: barangnya kembali ke gudang (kondisinya tetap).
+     * Bila itu perangkat terakhir, BAST-nya ikut dihapus.
+     *
+     * @throws DistribusiException
+     */
+    public function hapusItem(DistribusiBarang $stay, User $oleh, string $alasan): void
+    {
+        DB::transaction(function () use ($stay, $oleh, $alasan): void {
+            // Same lock order as hapus(): BAST first, then its rows.
+            $bast = $this->kunciDraft(Bast::query()->findOrFail($stay->bast_serah_id));
+            $stay = DistribusiBarang::query()->lockForUpdate()->find($stay->id);
+
+            if (! $stay || ! $stay->isAktif()) {
+                throw new DistribusiException('Perangkat ini tidak lagi terpasang.');
+            }
+
+            $alasan = $this->bersihkan($alasan);
+
+            if ($alasan === null) {
+                throw new DistribusiException('Alasan penghapusan wajib diisi.');
+            }
+
+            // The last device: the BAST would be empty, so it goes too.
+            if ($bast->distribusiSerah()->count() === 1) {
+                $this->hapus($bast, $oleh, $alasan);
+
+                return;
+            }
+
+            if (RiwayatKondisi::query()->where('distribusi_barang_id', $stay->id)->exists()) {
+                throw new DistribusiException('Perangkat ini tidak dapat dihapus karena sudah ada riwayat kondisi yang tercatat padanya.');
+            }
+
+            Barang::withTrashed()->whereKey($stay->barang_id)->update(['perangkat_daerah_id' => null]);
+
+            $this->catatHapus(PerubahanPerangkat::HAPUS_ITEM, $bast, $stay, $oleh, $alasan);
+
+            $stay->delete();
+        });
+    }
+
+    private function catatHapus(string $jenis, Bast $bast, DistribusiBarang $stay, User $oleh, ?string $alasan): void
+    {
+        PerubahanPerangkat::create([
+            'jenis' => $jenis,
+            'barang_id' => $stay->barang_id,
+            'perangkat_daerah_id' => $stay->perangkat_daerah_id,
+            'user_id' => $oleh->id,
+            'bast_id' => $bast->id,
+            'nomor_bast' => $bast->nomor_bast,
+            'distribusi_barang_id' => $stay->id,
+            'sebelum' => [
+                'lokasi_penempatan' => $stay->lokasi_penempatan,
+                'long_lat' => $stay->long_lat,
+                'catatan' => $stay->catatan,
+                'tanggal_serah' => $stay->tanggal_serah?->toDateString(),
+            ],
+            'sesudah' => null,
+            'catatan' => $alasan,
+        ]);
     }
 
     /**
