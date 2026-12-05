@@ -17,6 +17,7 @@
         onchange,
         class: className = "",
         inputClass = "",
+        hideHintOnMobile = false,
     }: {
         id?: string;
         name?: string;
@@ -28,6 +29,8 @@
         onchange?: (value: string) => void;
         class?: string;
         inputClass?: string;
+        /** Hide each option's hint below the sm breakpoint, so a long hint cannot squeeze the label out. */
+        hideHintOnMobile?: boolean;
     } = $props();
 
     let open = $state(false);
@@ -196,7 +199,10 @@
                     <span class="min-w-0 flex-1 truncate">{item.label}</span>
                     {#if item.hint}
                         <span
-                            class="shrink-0 font-mono text-xs text-muted-foreground"
+                            class={cn(
+                                "shrink-0 font-mono text-xs text-muted-foreground",
+                                hideHintOnMobile && "hidden sm:inline",
+                            )}
                         >
                             {item.hint}
                         </span>

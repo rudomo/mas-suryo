@@ -299,6 +299,7 @@
                                 placeholder="Pilih petugas…"
                                 emptyText="Belum ada pengguna ber-peran admin atau teknisi."
                                 required
+                                hideHintOnMobile
                             />
                             <!-- {@render orangInfo(petugasDipilih)} -->
                             <InputError message={errors.user_id} />
@@ -318,6 +319,7 @@
                                 placeholder="Pilih PIC…"
                                 emptyText="Perangkat daerah ini belum punya PIC aktif."
                                 required
+                                hideHintOnMobile
                             />
                             <!-- {@render orangInfo(picDipilih)} -->
                             <InputError message={errors.pic_id} />

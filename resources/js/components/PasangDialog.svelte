@@ -103,6 +103,7 @@
             .map((p) => ({
                 value: String(p.id),
                 label: p.nama,
+                // hint: p.jabatan,
             })),
     );
 
@@ -250,6 +251,7 @@
                                 placeholder="Pilih PIC…"
                                 emptyText={picEmptyText}
                                 required
+                                hideHintOnMobile
                             />
                             <InputError message={errors.pic_id} />
                         </div>
