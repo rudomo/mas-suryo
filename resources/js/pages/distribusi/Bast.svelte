@@ -46,6 +46,39 @@
         TableHeader,
         TableRow,
     } from "@/components/ui/table";
+    import Pencil from "@lucide/svelte/icons/pencil";
+    import Trash2 from "@lucide/svelte/icons/trash-2";
+    import BastEditDialog from "@/components/BastEditDialog.svelte";
+    import BastHapusDialog from "@/components/BastHapusDialog.svelte";
+    import { can } from "@/lib/can";
+
+    type SortKey = "tanggal" | "tipe" | "pd" | "pic" | "status";
+    type BastRow = {
+        id: number;
+        nomor_bast: string;
+        tanggal: string | null;
+        tipe: "penyerahan" | "penarikan";
+        tipe_label: string;
+        status: "draft" | "terunggah" | "ditutup";
+        status_label: string;
+        bisa_diubah: boolean;
+        bisa_dihapus: boolean;
+        perangkat_daerah_nama: string;
+        perangkat_daerah_kode: string | null;
+        pic_nama: string;
+        pic_telp: string | null;
+        jumlah_barang: number;
+    };
+    type ValueOption = { value: string; label: string };
+    type PdOption = { id: number; nama: string };
+
+    /* ---------- edit / hapus draft ---------- */
+    const canUpdate = $derived(can("bast.update"));
+    const canDelete = $derived(can("bast.delete_draft"));
+    let editOpen = $state(false);
+    let editId = $state<number | null>(null);
+    let hapusOpen = $state(false);
+    let hapusTarget = $state<{ id: number; nomor_bast: string } | null>(null);
 
     type SortKey = "tanggal" | "tipe" | "pd" | "pic" | "status";
     type BastRow = {
@@ -243,6 +276,36 @@
                 <Eye />
                 Lihat Detail
             </DropdownMenuItem>
+            {#if canUpdate}
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    disabled={!row.bisa_diubah}
+                    onSelect={() => {
+                        editId = row.id;
+                        editOpen = true;
+                    }}
+                >
+                    <Pencil />
+                    Edit
+                </DropdownMenuItem>
+            {/if}
+            {#if canDelete}
+                <DropdownMenuItem
+                    variant="destructive"
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    disabled={!row.bisa_dihapus}
+                    onSelect={() => {
+                        hapusTarget = {
+                            id: row.id,
+                            nomor_bast: row.nomor_bast,
+                        };
+                        hapusOpen = true;
+                    }}
+                >
+                    <Trash2 />
+                    Hapus
+                </DropdownMenuItem>
+            {/if}
         </DropdownMenuContent>
     </DropdownMenu>
 {/snippet}
@@ -571,4 +634,6 @@
     </div>
 
     <DataPagination total={basts.total} bind:page bind:perPage />
+    <BastEditDialog bind:open={editOpen} bastId={editId} />
+    <BastHapusDialog bind:open={hapusOpen} bast={hapusTarget} />
 </div>
