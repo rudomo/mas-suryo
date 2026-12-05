@@ -80,24 +80,6 @@
     let hapusOpen = $state(false);
     let hapusTarget = $state<{ id: number; nomor_bast: string } | null>(null);
 
-    type SortKey = "tanggal" | "tipe" | "pd" | "pic" | "status";
-    type BastRow = {
-        id: number;
-        nomor_bast: string;
-        tanggal: string | null;
-        tipe: "penyerahan" | "penarikan";
-        tipe_label: string;
-        status: "draft" | "terunggah" | "ditutup";
-        status_label: string;
-        perangkat_daerah_nama: string;
-        perangkat_daerah_kode: string | null;
-        pic_nama: string;
-        pic_telp: string | null;
-        jumlah_barang: number;
-    };
-    type ValueOption = { value: string; label: string };
-    type PdOption = { id: number; nama: string };
-
     let {
         basts,
         filters,
