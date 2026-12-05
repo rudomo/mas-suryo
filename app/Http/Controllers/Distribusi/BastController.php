@@ -223,7 +223,7 @@ class BastController extends Controller
         return back();
     }
 
-    public function destroy(Bast $bast, BastDraftService $draft): RedirectResponse
+    public function destroy(Request $request, Bast $bast, BastDraftService $draft): RedirectResponse
     {
         try {
             $draft->hapus($bast);
@@ -236,8 +236,11 @@ class BastController extends Controller
             'message' => 'Draft BAST '.$bast->nomor_bast.' dihapus. Perangkatnya kembali ke gudang.',
         ]);
 
-        // The detail page no longer exists after a delete, so always go to the list.
-        return to_route('distribusi.bast.index');
+        // From the detail page the BAST no longer exists afterwards, so go to the list;
+        // from the list, stay where the person was (filters, page).
+        return $request->boolean('dari_detail')
+            ? to_route('distribusi.bast.index')
+            : back();
     }
 
     /**

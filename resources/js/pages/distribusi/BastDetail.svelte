@@ -17,11 +17,16 @@
 
 <script lang="ts">
     import MapPin from "@lucide/svelte/icons/map-pin";
+    import Pencil from "@lucide/svelte/icons/pencil";
+    import Trash2 from "@lucide/svelte/icons/trash-2";
     import AppHead from "@/components/AppHead.svelte";
+    import BastEditDialog from "@/components/BastEditDialog.svelte";
+    import BastHapusDialog from "@/components/BastHapusDialog.svelte";
     import CategoryIcon from "@/components/CategoryIcon.svelte";
     import KondisiBadge from "@/components/KondisiBadge.svelte";
     import StatusBastBadge from "@/components/StatusBastBadge.svelte";
     import TipeBastBadge from "@/components/TipeBastBadge.svelte";
+    import { Button } from "@/components/ui/button";
     import {
         Table,
         TableBody,
@@ -30,6 +35,7 @@
         TableHeader,
         TableRow,
     } from "@/components/ui/table";
+    import { can } from "@/lib/can";
 
     type Pihak = {
         nama: string;
@@ -61,6 +67,8 @@
         tipe_label: string;
         status: "draft" | "terunggah" | "ditutup";
         status_label: string;
+        bisa_diubah: boolean;
+        bisa_dihapus: boolean;
         tempat: string | null;
         catatan: string | null;
         perangkat_daerah_nama: string;
@@ -76,6 +84,12 @@
     };
 
     let { bast }: { bast: BastDetail } = $props();
+
+    let editOpen = $state(false);
+    let hapusOpen = $state(false);
+
+    const tampilEdit = $derived(can("bast.update") && bast.bisa_diubah);
+    const tampilHapus = $derived(can("bast.delete_draft") && bast.bisa_dihapus);
 
     /* ---------- helpers ---------- */
     const dateFormat = new Intl.DateTimeFormat("id-ID", {
@@ -147,10 +161,41 @@
 <div class="flex flex-1 flex-col gap-4 p-4">
     <!-- Header -->
     <div class="rounded-2xl border bg-card p-4 shadow-xs">
-        <p class="text-xs text-muted-foreground">Nomor BAST</p>
-        <h1 class="font-mono text-lg font-semibold tracking-tight break-all">
-            {bast.nomor_bast}
-        </h1>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-xs text-muted-foreground">Nomor BAST</p>
+                <h1
+                    class="font-mono text-lg font-semibold tracking-tight break-all"
+                >
+                    {bast.nomor_bast}
+                </h1>
+            </div>
+            {#if tampilEdit || tampilHapus}
+                <div class="flex shrink-0 items-center gap-2">
+                    {#if tampilEdit}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onclick={() => (editOpen = true)}
+                        >
+                            <Pencil />
+                            Edit
+                        </Button>
+                    {/if}
+                    {#if tampilHapus}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="text-destructive hover:text-destructive"
+                            onclick={() => (hapusOpen = true)}
+                        >
+                            <Trash2 />
+                            Hapus
+                        </Button>
+                    {/if}
+                </div>
+            {/if}
+        </div>
         <div class="mt-3 flex flex-wrap items-center gap-2">
             <TipeBastBadge tipe={bast.tipe} label={bast.tipe_label} />
             <StatusBastBadge status={bast.status} label={bast.status_label} />
@@ -398,4 +443,14 @@
             {/each}
         </div>
     </div>
+    {#if tampilEdit}
+        <BastEditDialog bind:open={editOpen} bastId={bast.id} />
+    {/if}
+    {#if tampilHapus}
+        <BastHapusDialog
+            bind:open={hapusOpen}
+            bast={{ id: bast.id, nomor_bast: bast.nomor_bast }}
+            dariDetail
+        />
+    {/if}
 </div>

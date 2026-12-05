@@ -353,8 +353,8 @@
                             rows={3}
                         />
                         <p class="text-xs text-muted-foreground">
-                            Catatan pemasangan; berlaku untuk semua perangkat
-                            yang dipilih.
+                            Catatan untuk BAST ini. Dapat diubah saat BAST
+                            diedit.
                         </p>
                         <InputError message={errors.catatan} />
                     </div>
