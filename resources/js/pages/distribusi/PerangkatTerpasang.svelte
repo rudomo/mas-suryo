@@ -85,6 +85,7 @@
         kondisiOptions,
         pdOptions,
         pasangOptions = null,
+        bastInfo = null,
     }: {
         stays: {
             data: Stay[];
@@ -97,6 +98,7 @@
             kategori: string;
             kondisi: string;
             pd: string;
+            bast: string;
             sort: SortKey;
             dir: "asc" | "desc";
         };
@@ -104,6 +106,7 @@
         kondisiOptions: KondisiOption[];
         pdOptions: PdOption[];
         pasangOptions?: PasangOptions | null;
+        bastInfo?: { id: number; nomor_bast: string } | null;
     } = $props();
 
     const canPasang = $derived(
@@ -303,7 +306,29 @@
             <PasangDialog bind:open={pasangOpen} options={pasangOptions} />
         {/if}
     </div>
-
+    {#if bastInfo}
+        <div
+            class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-4 py-3 text-sm shadow-xs"
+        >
+            <p class="min-w-0">
+                Perangkat pada BAST
+                <span class="font-mono font-semibold break-all">
+                    {bastInfo.nomor_bast}
+                </span>
+                <span class="text-muted-foreground">
+                    · hanya yang masih terpasang.
+                </span>
+            </p>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onclick={() => router.get(index().url)}
+            >
+                Tampilkan semua
+            </Button>
+        </div>
+    {/if}
     <div class="rounded-2xl border bg-card p-3.5 shadow-xs sm:p-4">
         <div class="flex items-center justify-end gap-2.5">
             <div class="relative max-w-full flex-1 sm:w-96 sm:flex-initial">

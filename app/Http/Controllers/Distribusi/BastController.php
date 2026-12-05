@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Bast;
 use App\Models\DistribusiBarang;
 use App\Models\PerangkatDaerah;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -161,10 +162,18 @@ class BastController extends Controller
             return response()->json(['message' => 'BAST ini tidak dapat diubah lagi.'], 422);
         }
 
-        // All stays of a penyerahan share the same lokasi and coordinates.
-        $stay = $bast->tipe === TipeBast::Penyerahan
-            ? $bast->distribusiSerah()->orderBy('id')->first()
-            : null;
+        // Pihak Kesatu: users with role admin or teknisi.
+        $petugas = User::query()
+            ->role(['admin', 'teknisi'])
+            ->orderBy('name')
+            ->get(['id', 'name', 'nip', 'jabatan']);
+
+        // Pihak Kedua: active PICs of this BAST's perangkat daerah.
+        $pics = Pic::query()
+            ->where('perangkat_daerah_id', $bast->perangkat_daerah_id)
+            ->with('user:id,name,nip,jabatan')
+            ->get(['id', 'perangkat_daerah_id', 'user_id', 'nip', 'jabatan'])
+            ->sortBy(fn (Pic $p) => $p->user->name);
 
         return response()->json([
             'id' => $bast->id,
@@ -176,6 +185,7 @@ class BastController extends Controller
             'tanggal' => $bast->tanggal?->toDateString(),
             'tempat' => $bast->tempat,
             'catatan' => $bast->catatan,
+            // The copies printed on the BAST now; only used when the chosen person is no longer listed.
             'pihak_satu' => [
                 'nama' => $bast->pihak_satu_nama,
                 'nip' => $bast->pihak_satu_nip,
@@ -186,23 +196,22 @@ class BastController extends Controller
                 'nip' => $bast->pihak_dua_nip,
                 'jabatan' => $bast->pihak_dua_jabatan,
             ],
+            'petugas_id' => $bast->user_id,
+            'petugas_aktif' => $petugas->contains('id', $bast->user_id),
+            'petugas' => $petugas->map(fn (User $u) => [
+                'id' => $u->id,
+                'nama' => $u->name,
+                'nip' => $u->nip,
+                'jabatan' => $u->jabatan,
+            ])->values(),
             'pic_id' => $bast->pic_id,
-            // False when the PIC of this BAST has since been deactivated.
-            'pic_aktif' => $bast->pic()->exists(),
-            'lokasi_penempatan' => $stay?->lokasi_penempatan,
-            'koordinat' => $this->koordinat($stay?->long_lat)['teks'] ?? null,
-            // Active PICs of this BAST's perangkat daerah only.
-            'pics' => Pic::query()
-                ->where('perangkat_daerah_id', $bast->perangkat_daerah_id)
-                ->with('user:id,name,jabatan')
-                ->get(['id', 'perangkat_daerah_id', 'user_id', 'jabatan'])
-                ->sortBy(fn (Pic $p) => $p->user->name)
-                ->map(fn (Pic $p) => [
-                    'id' => $p->id,
-                    'nama' => $p->user->name,
-                    'jabatan' => $p->jabatan ?: $p->user->jabatan,
-                ])
-                ->values(),
+            'pic_aktif' => $pics->contains('id', $bast->pic_id),
+            'pics' => $pics->map(fn (Pic $p) => [
+                'id' => $p->id,
+                'nama' => $p->user->name,
+                'nip' => $p->nip ?: $p->user->nip,
+                'jabatan' => $p->jabatan ?: $p->user->jabatan,
+            ])->values(),
         ]);
     }
 

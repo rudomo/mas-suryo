@@ -9,30 +9,27 @@ use App\Models\Bast;
 use App\Models\DistribusiBarang;
 use App\Models\Pic;
 use App\Models\RiwayatKondisi;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+
+// use Illuminate\Support\Str;
 
 class BastDraftService
 {
-    /** Kolom teks yang boleh diedit saat draft; nilainya nama tampil bila wajib diisi (null = boleh kosong). */
+    /** Kolom teks BAST yang boleh diedit saat draft; nilainya nama tampil bila wajib diisi (null = boleh kosong). */
     private const KOLOM_TEKS = [
-        'pihak_satu_nama' => 'Nama Pihak Kesatu',
-        'pihak_satu_nip' => null,
-        'pihak_satu_jabatan' => null,
-        'pihak_dua_nama' => 'Nama Pihak Kedua',
-        'pihak_dua_nip' => null,
-        'pihak_dua_jabatan' => null,
-        'perangkat_daerah_nama' => 'Nama perangkat daerah',
         'tempat' => null,
         'catatan' => null,
     ];
 
     /**
-     * Mengubah BAST draft. Hanya kunci yang dikirim yang diubah. Kunci yang dikenal:
-     * kolom teks di atas, tanggal, pic_id (PIC lain di PD yang sama; snapshot Pihak Kedua
-     * diisi ulang dan pihak_dua_* pada panggilan yang sama diabaikan), serta untuk
-     * penyerahan: lokasi_penempatan dan long_lat (berlaku untuk semua barang di BAST).
+     * Mengubah BAST draft. Hanya kunci yang dikirim yang diubah: tempat, catatan, tanggal,
+     * user_id (Pihak Kesatu: pengguna berperan admin atau teknisi) dan pic_id (Pihak Kedua:
+     * PIC dari PD yang sama). Nama, NIP, dan jabatan kedua pihak tidak pernah diketik; selalu
+     * disalin dari data pengguna/PIC saat disimpan, jadi menyimpan ulang memperbarui salinannya.
+     * Data barang (lokasi, koordinat) diubah dari halaman Perangkat Terpasang. Tanggal BAST yang
+     * berubah ikut mengubah tanggal serah/kembali pada barangnya.
      *
      * @param  array<string, mixed>  $data
      *
@@ -44,23 +41,42 @@ class BastDraftService
             $bast = $this->kunciDraft($bast);
             $nilai = [];
 
-            $gantiPic = isset($data['pic_id']) && (int) $data['pic_id'] !== (int) $bast->pic_id;
+            // Pihak Kesatu. Keeping the current one is always allowed, even if the role was removed.
+            if (isset($data['user_id'])) {
+                $ganti = (int) $data['user_id'] !== (int) $bast->user_id;
+                $petugas = User::query()->find($data['user_id']);
 
-            if ($gantiPic) {
+                if (! $petugas || ($ganti && ! $petugas->hasAnyRole(['admin', 'teknisi']))) {
+                    throw new DistribusiException('Pihak Kesatu harus pengguna dengan peran admin atau teknisi.');
+                }
+
+                $nilai['user_id'] = $petugas->id;
+                $nilai['pihak_satu_nama'] = $petugas->name;
+                $nilai['pihak_satu_nip'] = $petugas->nip;
+                $nilai['pihak_satu_jabatan'] = $petugas->jabatan;
+            }
+
+            // Pihak Kedua.
+            if (isset($data['pic_id'])) {
+                $ganti = (int) $data['pic_id'] !== (int) $bast->pic_id;
+                // Deactivated (soft-deleted) PICs are not found.
                 $pic = Pic::query()->with('user')->find($data['pic_id']);
 
-                if (! $pic || (int) $pic->perangkat_daerah_id !== (int) $bast->perangkat_daerah_id) {
+                if ($ganti && (! $pic || (int) $pic->perangkat_daerah_id !== (int) $bast->perangkat_daerah_id)) {
                     throw new DistribusiException('PIC tidak aktif atau bukan PIC dari perangkat daerah BAST ini.');
                 }
 
-                $nilai['pic_id'] = $pic->id;
-                $nilai['pihak_dua_nama'] = $pic->user->name;
-                $nilai['pihak_dua_nip'] = $pic->nip ?: $pic->user->nip;
-                $nilai['pihak_dua_jabatan'] = $pic->jabatan ?: $pic->user->jabatan;
+                // The PIC already on this BAST may have been deactivated since; then the old copy stays.
+                if ($pic) {
+                    $nilai['pic_id'] = $pic->id;
+                    $nilai['pihak_dua_nama'] = $pic->user->name;
+                    $nilai['pihak_dua_nip'] = $pic->nip ?: $pic->user->nip;
+                    $nilai['pihak_dua_jabatan'] = $pic->jabatan ?: $pic->user->jabatan;
+                }
             }
 
             foreach (self::KOLOM_TEKS as $kolom => $wajib) {
-                if (! array_key_exists($kolom, $data) || ($gantiPic && str_starts_with($kolom, 'pihak_dua_'))) {
+                if (! array_key_exists($kolom, $data)) {
                     continue;
                 }
 
@@ -77,25 +93,9 @@ class BastDraftService
 
             $bast->update($nilai);
 
-            // Data yang menempel pada baris barang di dokumen ini.
-            $stay = [];
-
             if (isset($nilai['tanggal'])) {
-                $stay[$bast->tipe === TipeBast::Penarikan ? 'tanggal_kembali' : 'tanggal_serah'] = $nilai['tanggal'];
-            }
-
-            if ($bast->tipe === TipeBast::Penyerahan) {
-                if (array_key_exists('lokasi_penempatan', $data)) {
-                    $stay['lokasi_penempatan'] = Str::limit($this->bersihkan($data['lokasi_penempatan']) ?? '-', 200, '');
-                }
-
-                if (array_key_exists('long_lat', $data)) {
-                    $stay['long_lat'] = $this->bersihkan($data['long_lat']);
-                }
-            }
-
-            if ($stay !== []) {
-                $bast->lines()->update($stay);
+                $kolomTanggal = $bast->tipe === TipeBast::Penarikan ? 'tanggal_kembali' : 'tanggal_serah';
+                $bast->lines()->update([$kolomTanggal => $nilai['tanggal']]);
             }
 
             return $bast;

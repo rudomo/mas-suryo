@@ -1,8 +1,6 @@
 <script lang="ts">
     import { Form } from "@inertiajs/svelte";
-    import MapPin from "@lucide/svelte/icons/map-pin";
     import { untrack } from "svelte";
-    import { toast } from "svelte-sonner";
     import BastController from "@/actions/App/Http/Controllers/Distribusi/BastController";
     import InputError from "@/components/InputError.svelte";
     import SearchableSelect from "@/components/SearchableSelect.svelte";
@@ -26,6 +24,12 @@
         nip: string | null;
         jabatan: string | null;
     };
+    type Orang = {
+        id: number;
+        nama: string;
+        nip: string | null;
+        jabatan: string | null;
+    };
     type EditData = {
         id: number;
         nomor_bast: string;
@@ -38,11 +42,12 @@
         catatan: string | null;
         pihak_satu: Pihak;
         pihak_dua: Pihak;
+        petugas_id: number | null;
+        petugas_aktif: boolean;
+        petugas: Orang[];
         pic_id: number | null;
         pic_aktif: boolean;
-        lokasi_penempatan: string | null;
-        koordinat: string | null;
-        pics: { id: number; nama: string; jabatan: string | null }[];
+        pics: Orang[];
     };
 
     let {
@@ -58,15 +63,8 @@
     let loadError = $state<string | null>(null);
     let loadToken = 0;
 
-    // Controlled fields: the NIP/jabatan warning and the PIC switch depend on them.
+    let petugas = $state("");
     let pic = $state("");
-    let satuNip = $state("");
-    let satuJabatan = $state("");
-    let duaNama = $state("");
-    let duaNip = $state("");
-    let duaJabatan = $state("");
-    let koordinat = $state("");
-    let locating = $state(false);
 
     // Every time the dialog opens, load the current values of this BAST.
     $effect(() => {
@@ -85,7 +83,6 @@
         data = null;
         loadError = null;
         loading = true;
-        locating = false;
 
         try {
             const res = await fetch(BastController.editData.url(id), {
@@ -108,13 +105,8 @@
             }
 
             data = body as EditData;
+            petugas = String(body.petugas_id ?? "");
             pic = String(body.pic_id ?? "");
-            satuNip = body.pihak_satu.nip ?? "";
-            satuJabatan = body.pihak_satu.jabatan ?? "";
-            duaNama = body.pihak_dua.nama ?? "";
-            duaNip = body.pihak_dua.nip ?? "";
-            duaJabatan = body.pihak_dua.jabatan ?? "";
-            koordinat = body.koordinat ?? "";
         } catch {
             if (token === loadToken) {
                 loadError =
@@ -127,82 +119,97 @@
         }
     }
 
-    const picOptions = $derived.by(() => {
-        if (!data) {
-            return [];
-        }
+    type Opsi = {
+        value: string;
+        label: string;
+        hint: string | null;
+        nip: string | null;
+        jabatan: string | null;
+    };
 
-        const options = data.pics.map((p) => ({
-            value: String(p.id),
-            label: p.nama,
-            hint: p.jabatan,
+    /** Options for a person select; keeps the person already on this BAST even if no longer listed. */
+    function opsi(
+        daftar: Orang[],
+        id: number | null,
+        aktif: boolean,
+        salinan: Pihak,
+    ): Opsi[] {
+        const hasil: Opsi[] = daftar.map((o) => ({
+            value: String(o.id),
+            label: o.nama,
+            hint: o.jabatan,
+            nip: o.nip,
+            jabatan: o.jabatan,
         }));
 
-        // The PIC of this BAST may have been deactivated since; keep it selectable.
-        if (data.pic_id !== null && !data.pic_aktif) {
-            options.unshift({
-                value: String(data.pic_id),
-                label: `${data.pihak_dua.nama} (nonaktif)`,
-                hint: data.pihak_dua.jabatan,
+        if (id !== null && !aktif) {
+            hasil.unshift({
+                value: String(id),
+                label: `${salinan.nama} (nonaktif)`,
+                hint: salinan.jabatan,
+                nip: salinan.nip,
+                jabatan: salinan.jabatan,
             });
         }
 
-        return options;
-    });
-
-    // A different PIC: the server refills Pihak Kedua from that PIC.
-    const gantiPic = $derived(
-        data !== null && pic !== "" && pic !== String(data.pic_id ?? ""),
-    );
-
-    const nipJabatanKosong = $derived(
-        satuNip.trim() === "" ||
-            satuJabatan.trim() === "" ||
-            (!gantiPic && (duaNip.trim() === "" || duaJabatan.trim() === "")),
-    );
-
-    /** Fills the field as "latitude, longitude"; the server stores it as "longitude,latitude". */
-    function ambilLokasi() {
-        if (!navigator.geolocation) {
-            toast.error("Browser ini tidak mendukung GPS.");
-
-            return;
-        }
-
-        if (!window.isSecureContext) {
-            toast.error(
-                "GPS hanya bisa dipakai lewat HTTPS atau localhost. Isi koordinat secara manual.",
-            );
-
-            return;
-        }
-
-        locating = true;
-
-        navigator.geolocation.getCurrentPosition(
-            (position) => {
-                koordinat = `${position.coords.latitude.toFixed(6)}, ${position.coords.longitude.toFixed(6)}`;
-                locating = false;
-            },
-            (error) => {
-                locating = false;
-
-                if (error.code === error.PERMISSION_DENIED) {
-                    toast.error(
-                        "Izin lokasi ditolak. Aktifkan izin lokasi di browser.",
-                    );
-                } else if (error.code === error.TIMEOUT) {
-                    toast.error("Pengambilan lokasi terlalu lama. Coba lagi.");
-                } else {
-                    toast.error(
-                        "Lokasi tidak tersedia. Coba lagi atau isi manual.",
-                    );
-                }
-            },
-            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-        );
+        return hasil;
     }
+
+    const petugasOptions = $derived(
+        data
+            ? opsi(
+                  data.petugas,
+                  data.petugas_id,
+                  data.petugas_aktif,
+                  data.pihak_satu,
+              )
+            : [],
+    );
+    const picOptions = $derived(
+        data
+            ? opsi(data.pics, data.pic_id, data.pic_aktif, data.pihak_dua)
+            : [],
+    );
+    const petugasDipilih = $derived(
+        petugasOptions.find((o) => o.value === petugas) ?? null,
+    );
+    const picDipilih = $derived(
+        picOptions.find((o) => o.value === pic) ?? null,
+    );
+
+    // Who has an empty NIP or jabatan (it would print empty on the BAST).
+    const kosong = $derived.by(() => {
+        const hasil: string[] = [];
+
+        if (
+            petugasDipilih &&
+            (!petugasDipilih.nip || !petugasDipilih.jabatan)
+        ) {
+            hasil.push(`Pihak Kesatu (${petugasDipilih.label})`);
+        }
+
+        if (picDipilih && (!picDipilih.nip || !picDipilih.jabatan)) {
+            hasil.push(`Pihak Kedua (${picDipilih.label})`);
+        }
+
+        return hasil;
+    });
 </script>
+
+<!-- {#snippet orangInfo(o: Opsi | null)}
+    {#if o}
+        <dl class="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2 hidden">
+            <div>
+                <dt class="text-muted-foreground">NIP</dt>
+                <dd class="font-mono font-medium">{o.nip || "-"}</dd>
+            </div>
+            <div>
+                <dt class="text-muted-foreground">Jabatan</dt>
+                <dd class="font-medium">{o.jabatan || "-"}</dd>
+            </div>
+        </dl>
+    {/if}
+{/snippet} -->
 
 <Dialog bind:open>
     <DialogContent
@@ -267,158 +274,55 @@
                             </Alert>
                         {/if}
 
-                        {#if nipJabatanKosong}
+                        {#if kosong.length > 0}
                             <Alert>
                                 <AlertDescription>
-                                    NIP atau jabatan yang kosong akan tercetak
-                                    kosong di dokumen BAST. Perubahan tetap bisa
-                                    disimpan.
+                                    NIP atau jabatan {kosong.join(" dan ")}
+                                    masih kosong dan akan tercetak kosong di BAST.
+                                    Data ini diisi dari Kisara. Setelah dilengkapi,
+                                    buka Edit lagi lalu simpan untuk memperbarui.
                                 </AlertDescription>
                             </Alert>
                         {/if}
 
                         <!-- Pihak Kesatu -->
-                        <div
-                            class="grid gap-4 border-b border-slate-200 pb-4 dark:border-slate-800"
-                        >
-                            <h3
-                                class="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                            >
+                        <div class="grid content-start gap-2">
+                            <Label for="bast-edit-petugas">
                                 Pihak Kesatu (Petugas)
-                            </h3>
-                            <div class="grid gap-4 sm:grid-cols-3">
-                                <div class="grid content-start gap-2">
-                                    <Label for="bast-edit-satu-nama">
-                                        Nama
-                                        <span class="text-destructive">*</span>
-                                    </Label>
-                                    <Input
-                                        id="bast-edit-satu-nama"
-                                        name="pihak_satu_nama"
-                                        value={data.pihak_satu.nama}
-                                        maxlength={255}
-                                        autocomplete="off"
-                                        required
-                                    />
-                                    <InputError
-                                        message={errors.pihak_satu_nama}
-                                    />
-                                </div>
-                                <div class="grid content-start gap-2">
-                                    <Label for="bast-edit-satu-nip">NIP</Label>
-                                    <Input
-                                        id="bast-edit-satu-nip"
-                                        name="pihak_satu_nip"
-                                        bind:value={satuNip}
-                                        maxlength={30}
-                                        autocomplete="off"
-                                    />
-                                    <InputError
-                                        message={errors.pihak_satu_nip}
-                                    />
-                                </div>
-                                <div class="grid content-start gap-2">
-                                    <Label for="bast-edit-satu-jabatan">
-                                        Jabatan
-                                    </Label>
-                                    <Input
-                                        id="bast-edit-satu-jabatan"
-                                        name="pihak_satu_jabatan"
-                                        bind:value={satuJabatan}
-                                        maxlength={150}
-                                        autocomplete="off"
-                                    />
-                                    <InputError
-                                        message={errors.pihak_satu_jabatan}
-                                    />
-                                </div>
-                            </div>
+                                <span class="text-destructive">*</span>
+                            </Label>
+                            <SearchableSelect
+                                id="bast-edit-petugas"
+                                name="user_id"
+                                bind:value={petugas}
+                                options={petugasOptions}
+                                placeholder="Pilih petugas…"
+                                emptyText="Belum ada pengguna ber-peran admin atau teknisi."
+                                required
+                            />
+                            <!-- {@render orangInfo(petugasDipilih)} -->
+                            <InputError message={errors.user_id} />
                         </div>
 
                         <!-- Pihak Kedua -->
-                        <div
-                            class="grid gap-4 border-b border-slate-200 pb-4 dark:border-slate-800"
-                        >
-                            <h3
-                                class="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                            >
+                        <div class="grid content-start gap-2">
+                            <Label for="bast-edit-pic">
                                 Pihak Kedua (PIC Perangkat Daerah)
-                            </h3>
-                            <div class="grid content-start gap-2">
-                                <Label for="bast-edit-pic">
-                                    PIC
-                                    <span class="text-destructive">*</span>
-                                </Label>
-                                <SearchableSelect
-                                    id="bast-edit-pic"
-                                    name="pic_id"
-                                    bind:value={pic}
-                                    options={picOptions}
-                                    placeholder="Pilih PIC…"
-                                    emptyText="Perangkat daerah ini belum punya PIC aktif."
-                                    required
-                                />
-                                {#if gantiPic}
-                                    <p class="text-xs text-muted-foreground">
-                                        Nama, NIP, dan jabatan Pihak Kedua diisi
-                                        otomatis dari data PIC yang dipilih.
-                                    </p>
-                                {/if}
-                                <InputError message={errors.pic_id} />
-                            </div>
-                            <div class="grid gap-4 sm:grid-cols-3">
-                                <div class="grid content-start gap-2">
-                                    <Label for="bast-edit-dua-nama">
-                                        Nama
-                                        <span class="text-destructive">*</span>
-                                    </Label>
-                                    <Input
-                                        id="bast-edit-dua-nama"
-                                        name="pihak_dua_nama"
-                                        bind:value={duaNama}
-                                        maxlength={255}
-                                        autocomplete="off"
-                                        disabled={gantiPic}
-                                        required={!gantiPic}
-                                    />
-                                    <InputError
-                                        message={errors.pihak_dua_nama}
-                                    />
-                                </div>
-                                <div class="grid content-start gap-2">
-                                    <Label for="bast-edit-dua-nip">NIP</Label>
-                                    <Input
-                                        id="bast-edit-dua-nip"
-                                        name="pihak_dua_nip"
-                                        bind:value={duaNip}
-                                        maxlength={30}
-                                        autocomplete="off"
-                                        disabled={gantiPic}
-                                    />
-                                    <InputError
-                                        message={errors.pihak_dua_nip}
-                                    />
-                                </div>
-                                <div class="grid content-start gap-2">
-                                    <Label for="bast-edit-dua-jabatan">
-                                        Jabatan
-                                    </Label>
-                                    <Input
-                                        id="bast-edit-dua-jabatan"
-                                        name="pihak_dua_jabatan"
-                                        bind:value={duaJabatan}
-                                        maxlength={150}
-                                        autocomplete="off"
-                                        disabled={gantiPic}
-                                    />
-                                    <InputError
-                                        message={errors.pihak_dua_jabatan}
-                                    />
-                                </div>
-                            </div>
+                                <span class="text-destructive">*</span>
+                            </Label>
+                            <SearchableSelect
+                                id="bast-edit-pic"
+                                name="pic_id"
+                                bind:value={pic}
+                                options={picOptions}
+                                placeholder="Pilih PIC…"
+                                emptyText="Perangkat daerah ini belum punya PIC aktif."
+                                required
+                            />
+                            <!-- {@render orangInfo(picDipilih)} -->
+                            <InputError message={errors.pic_id} />
                         </div>
 
-                        <!-- Dokumen -->
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div class="grid content-start gap-2">
                                 <Label for="bast-edit-tanggal">
@@ -453,70 +357,6 @@
                             </div>
                         </div>
 
-                        {#if data.tipe === "penyerahan"}
-                            <div class="grid gap-4 sm:grid-cols-2">
-                                <div class="grid content-start gap-2">
-                                    <Label for="bast-edit-lokasi">
-                                        Lokasi Instalasi
-                                        <span class="text-destructive">*</span>
-                                    </Label>
-                                    <Input
-                                        id="bast-edit-lokasi"
-                                        name="lokasi_penempatan"
-                                        value={data.lokasi_penempatan ?? ""}
-                                        maxlength={200}
-                                        placeholder="Mis. Ruang Server Lt. 2, Rak Utama"
-                                        autocomplete="off"
-                                        required
-                                    />
-                                    <p class="text-xs text-muted-foreground">
-                                        Berlaku untuk semua perangkat di BAST
-                                        ini.
-                                    </p>
-                                    <InputError
-                                        message={errors.lokasi_penempatan}
-                                    />
-                                </div>
-
-                                <div class="grid content-start gap-2">
-                                    <Label for="bast-edit-koordinat">
-                                        Koordinat
-                                    </Label>
-                                    <div class="flex items-center gap-2">
-                                        <Input
-                                            id="bast-edit-koordinat"
-                                            name="long_lat"
-                                            bind:value={koordinat}
-                                            maxlength={50}
-                                            placeholder="-7.868512, 111.462014"
-                                            autocomplete="off"
-                                            class="flex-1"
-                                        />
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="icon"
-                                            class="size-10 shrink-0 rounded-xl"
-                                            aria-label="Ambil lokasi saat ini"
-                                            title="Ambil lokasi saat ini"
-                                            disabled={locating}
-                                            onclick={ambilLokasi}
-                                        >
-                                            <MapPin
-                                                class={locating
-                                                    ? "size-4 animate-pulse"
-                                                    : "size-4"}
-                                            />
-                                        </Button>
-                                    </div>
-                                    <p class="text-xs text-muted-foreground">
-                                        Opsional. Format: latitude, longitude.
-                                    </p>
-                                    <InputError message={errors.long_lat} />
-                                </div>
-                            </div>
-                        {/if}
-
                         <div class="grid gap-2">
                             <Label for="bast-edit-catatan">Catatan</Label>
                             <Textarea
@@ -527,7 +367,9 @@
                                 rows={3}
                             />
                             <p class="text-xs text-muted-foreground">
-                                Catatan untuk BAST ini.
+                                Catatan untuk BAST ini. Lokasi instalasi dan
+                                koordinat diubah dari halaman Perangkat
+                                Terpasang.
                             </p>
                             <InputError message={errors.catatan} />
                         </div>

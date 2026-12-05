@@ -38,6 +38,7 @@ class PerangkatTerpasangController extends Controller
         $kategori = $request->integer('kategori') ?: null;
         $kondisi = $request->integer('kondisi') ?: null;
         $pd = $request->integer('pd') ?: null;
+        $bastId = $request->integer('bast') ?: null;
 
         $query = DistribusiBarang::query()
             ->aktif()
@@ -50,6 +51,7 @@ class PerangkatTerpasangController extends Controller
                 'bastSerah.pic' => fn ($q) => $q->withTrashed()->select('id', 'telp'),
             ])
             ->when($pd, fn ($qb) => $qb->where('distribusi_barangs.perangkat_daerah_id', $pd))
+            ->when($bastId, fn ($qb) => $qb->where('distribusi_barangs.bast_serah_id', $bastId))
             ->when($kategori, fn ($qb) => $qb->whereHas(
                 'barang',
                 fn ($b) => $b->where('kategori_barang_id', $kategori),
@@ -135,9 +137,14 @@ class PerangkatTerpasangController extends Controller
                 'kategori' => $kategori ? (string) $kategori : '',
                 'kondisi' => $kondisi ? (string) $kondisi : '',
                 'pd' => $pd ? (string) $pd : '',
+                'bast' => $bastId ? (string) $bastId : '',
                 'sort' => $sort,
                 'dir' => $dir,
             ],
+            // Set when the list is narrowed to the devices of one BAST ("Lihat Barang" in the BAST list).
+            'bastInfo' => $bastId
+                ? Bast::query()->select('id', 'nomor_bast')->find($bastId)?->only(['id', 'nomor_bast'])
+                : null,
             'kategoriOptions' => KategoriBarang::query()
                 ->nonConsumable()
                 ->orderBy('nama')

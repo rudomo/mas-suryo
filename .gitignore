@@ -8,6 +8,7 @@
 /public/DOCS
 /storage/*.key
 /storage/pail
+/storage/tinker.test.php
 /resources/js/actions
 /resources/js/routes
 /resources/js/wayfinder

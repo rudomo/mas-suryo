@@ -50,6 +50,8 @@
     import Trash2 from "@lucide/svelte/icons/trash-2";
     import BastEditDialog from "@/components/BastEditDialog.svelte";
     import BastHapusDialog from "@/components/BastHapusDialog.svelte";
+    import Package from "@lucide/svelte/icons/package";
+    import { index as terpasangIndex } from "@/routes/distribusi/terpasang";
     import { can } from "@/lib/can";
 
     type SortKey = "tanggal" | "tipe" | "pd" | "pic" | "status";
@@ -258,6 +260,19 @@
                 <Eye />
                 Lihat Detail
             </DropdownMenuItem>
+            {#if can("distribusi.view")}
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    disabled={row.tipe !== "penyerahan"}
+                    onSelect={() =>
+                        router.visit(
+                            terpasangIndex({ query: { bast: row.id } }).url,
+                        )}
+                >
+                    <Package />
+                    Lihat Barang
+                </DropdownMenuItem>
+            {/if}
             {#if canUpdate}
                 <DropdownMenuItem
                     class="gap-2.5 rounded-lg px-3 py-2"
