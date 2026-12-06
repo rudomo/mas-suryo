@@ -20,6 +20,7 @@
     import Pencil from "@lucide/svelte/icons/pencil";
     import Trash2 from "@lucide/svelte/icons/trash-2";
     import AppHead from "@/components/AppHead.svelte";
+    import BastDokumenCard from "@/components/BastDokumenCard.svelte";
     import BastEditDialog from "@/components/BastEditDialog.svelte";
     import BastHapusDialog from "@/components/BastHapusDialog.svelte";
     import CategoryIcon from "@/components/CategoryIcon.svelte";
@@ -59,6 +60,22 @@
         koordinat: Koordinat | null;
         catatan: string | null;
     };
+    type BukanBaik = {
+        barang_id: number;
+        nama: string;
+        serial: string | null;
+        kode: string | null;
+        kondisi: string | null;
+    };
+    type FileLog = {
+        id: number;
+        file_nama: string | null;
+        file_mime: string | null;
+        file_ukuran: number | null;
+        alasan: string;
+        oleh: string | null;
+        pada: string;
+    };
     type BastDetail = {
         id: number;
         nomor_bast: string;
@@ -69,6 +86,11 @@
         status_label: string;
         bisa_diubah: boolean;
         bisa_dihapus: boolean;
+        bisa_unggah_file: boolean;
+        bisa_hapus_file: boolean;
+        bisa_ganti_file_selesai: boolean;
+        bisa_diselesaikan: boolean;
+        bukan_baik: BukanBaik[];
         tempat: string | null;
         catatan: string | null;
         perangkat_daerah_nama: string;
@@ -79,6 +101,7 @@
             mime: string | null;
             ukuran: number | null;
         } | null;
+        file_logs: FileLog[] | null;
         ditutup: { pada: string; oleh: string | null } | null;
         perangkat: Perangkat[];
     };
@@ -95,25 +118,9 @@
     const dateFormat = new Intl.DateTimeFormat("id-ID", {
         dateStyle: "medium",
     });
-    const dateTimeFormat = new Intl.DateTimeFormat("id-ID", {
-        dateStyle: "medium",
-        timeStyle: "short",
-    });
 
     function formatTanggal(iso: string | null): string {
         return iso ? dateFormat.format(new Date(iso)) : "-";
-    }
-
-    function formatUkuran(byte: number | null): string {
-        if (byte === null) {
-            return "-";
-        }
-
-        if (byte < 1024 * 1024) {
-            return `${Math.max(1, Math.round(byte / 1024))} KB`;
-        }
-
-        return `${(byte / (1024 * 1024)).toFixed(1)} MB`;
     }
 </script>
 
@@ -234,46 +241,7 @@
         </div>
 
         <!-- Dokumen -->
-        <div class="rounded-2xl border bg-card p-4 shadow-xs">
-            <h2
-                class="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-            >
-                Dokumen
-            </h2>
-            <div class="mt-3 grid gap-3 text-sm">
-                {#if bast.file}
-                    <div class="flex flex-col gap-0.5">
-                        <span class="text-xs text-muted-foreground">
-                            Berkas bertanda tangan
-                        </span>
-                        <span class="font-medium break-all">
-                            {bast.file.nama || "-"}
-                        </span>
-                        <span class="text-xs text-muted-foreground">
-                            {formatUkuran(bast.file.ukuran)}
-                        </span>
-                    </div>
-                {:else}
-                    <p class="text-muted-foreground">
-                        Belum ada dokumen bertanda tangan.
-                    </p>
-                {/if}
-
-                {#if bast.selesai}
-                    <div class="flex flex-col gap-0.5">
-                        <span class="text-xs text-muted-foreground">
-                            Ditutup
-                        </span>
-                        <span class="font-medium">
-                            {dateTimeFormat.format(new Date(bast.ditutup.pada))}
-                        </span>
-                        <span class="text-xs text-muted-foreground">
-                            oleh {bast.ditutup.oleh ?? "-"}
-                        </span>
-                    </div>
-                {/if}
-            </div>
-        </div>
+        <BastDokumenCard {bast} />
     </div>
 
     <!-- Pihak -->

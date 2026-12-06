@@ -325,7 +325,7 @@
                             <InputError message={errors.pic_id} />
                         </div>
 
-                        <div class="grid gap-4 sm:grid-cols-2">
+                        <!-- <div class="grid gap-4 sm:grid-cols-2">
                             <div class="grid content-start gap-2">
                                 <Label for="bast-edit-tanggal">
                                     Tanggal BAST
@@ -375,7 +375,60 @@
                             </p>
                             <InputError message={errors.catatan} />
                         </div>
+                    </div> -->
+
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div class="grid content-start gap-2">
+                                <Label for="bast-edit-tanggal">
+                                    Tanggal BAST
+                                    <span class="text-destructive">*</span>
+                                </Label>
+                                <Input
+                                    id="bast-edit-tanggal"
+                                    name="tanggal"
+                                    type="date"
+                                    value={data?.tanggal ?? ""}
+                                    required
+                                />
+                                <InputError message={errors.tanggal} />
+                            </div>
+
+                            <div class="grid content-start gap-2">
+                                <Label for="bast-edit-tempat">
+                                    Tempat ttd BAST
+                                    <span class="text-destructive">*</span>
+                                </Label>
+                                <Input
+                                    id="bast-edit-tempat"
+                                    name="tempat"
+                                    value={data?.tempat ?? ""}
+                                    maxlength={200}
+                                    placeholder="Mis. Ponorogo"
+                                    autocomplete="off"
+                                    required
+                                />
+                                <InputError message={errors.tempat} />
+                            </div>
+                        </div>
+
+                        <div class="grid gap-2">
+                            <Label for="bast-edit-catatan">Catatan</Label>
+                            <Textarea
+                                id="bast-edit-catatan"
+                                name="catatan"
+                                value={data?.catatan ?? ""}
+                                maxlength={1000}
+                                rows={3}
+                            />
+                            <p class="text-xs text-muted-foreground">
+                                Catatan untuk BAST ini. Lokasi instalasi dan
+                                koordinat diubah dari halaman Perangkat
+                                Terpasang.
+                            </p>
+                            <InputError message={errors.catatan} />
+                        </div>
                     </div>
+                    <!-- ------------------------------------------------------- -->
 
                     <DialogFooter class="shrink-0">
                         <Button

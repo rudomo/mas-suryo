@@ -119,6 +119,9 @@
     let perPage = $state(basts.per_page);
     let filtersOpen = $state(false);
 
+    //----++++
+    let expandedId = $state<number | null>(null);
+    //----++++
     const activeFilterCount = $derived(
         [tipeFilter, pdFilter, statusFilter].filter((v) => v !== "all").length,
     );
@@ -587,7 +590,7 @@
     </div>
 
     <!-- Mobile cards -->
-    <div class="space-y-3 lg:hidden">
+    <!-- <div class="space-y-3 lg:hidden">
         {#each basts.data as row (row.id)}
             <div class="rounded-2xl border bg-card p-3 shadow-xs">
                 <div class="flex items-start justify-between gap-2">
@@ -628,8 +631,87 @@
                 {emptyText}
             </p>
         {/each}
-    </div>
+    </div> -->
 
+    <!-- ++++++++++++++++++++++++++++ -->
+    <!-- Mobile cards -->
+    <div class="space-y-3 lg:hidden">
+        {#each basts.data as row (row.id)}
+            <div class="rounded-2xl border bg-card p-3 shadow-xs">
+                <div class="flex items-start gap-1">
+                    <button
+                        type="button"
+                        class="flex min-w-0 flex-1 flex-col items-start text-left"
+                        aria-expanded={expandedId === row.id}
+                        onclick={() =>
+                            (expandedId =
+                                expandedId === row.id ? null : row.id)}
+                    >
+                        <div class="flex flex-wrap items-center gap-2">
+                            <TipeBastBadge
+                                tipe={row.tipe}
+                                label={row.tipe_label}
+                            />
+                            <StatusBastBadge
+                                status={row.status}
+                                label={row.status_label}
+                            />
+                        </div>
+                        <p
+                            class="mt-2 font-mono text-xs font-semibold break-all"
+                        >
+                            {row.nomor_bast}
+                        </p>
+                        <p class="text-xs text-muted-foreground">
+                            {formatTanggal(row.tanggal)}
+                        </p>
+                        <p
+                            class="mt-2 w-full truncate text-sm leading-snug font-semibold"
+                            title={row.perangkat_daerah_nama}
+                        >
+                            {row.perangkat_daerah_nama}
+                        </p>
+                        <p class="text-muted-foreground text-xs">
+                            {row.perangkat_daerah_kode}
+                        </p>
+                    </button>
+                    <div class="-mt-1 -mr-1 shrink-0">
+                        {@render rowActions(row)}
+                    </div>
+                </div>
+
+                {#if expandedId === row.id}
+                    <dl class="mt-3 grid gap-2.5 border-t pt-3 text-xs">
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">PIC</dt>
+                            <dd class="font-medium">{row.pic_nama}</dd>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">No. WhatsApp</dt>
+                            <dd class="font-medium">
+                                {@render phone(row.pic_telp)}
+                            </dd>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">
+                                Jumlah Perangkat
+                            </dt>
+                            <dd class="font-medium">
+                                {row.jumlah_barang} perangkat
+                            </dd>
+                        </div>
+                    </dl>
+                {/if}
+            </div>
+        {:else}
+            <p
+                class="rounded-2xl border bg-card py-10 text-center text-sm text-muted-foreground"
+            >
+                {emptyText}
+            </p>
+        {/each}
+    </div>
+    <!-- +++++++++++++++++++ -->
     <DataPagination total={basts.total} bind:page bind:perPage />
     <BastEditDialog bind:open={editOpen} bastId={editId} />
     <BastHapusDialog bind:open={hapusOpen} bast={hapusTarget} />
