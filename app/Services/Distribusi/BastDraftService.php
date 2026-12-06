@@ -24,13 +24,20 @@ class BastDraftService
         'catatan' => null,
     ];
 
+    public function __construct(private readonly BastFileService $berkas)
+    {
+    }
+
     /**
-     * Mengubah BAST draft. Hanya kunci yang dikirim yang diubah: tempat, catatan, tanggal,
-     * user_id (Pihak Kesatu: pengguna berperan admin atau teknisi) dan pic_id (Pihak Kedua:
+     * Mengubah BAST draft atau terunggah. Hanya kunci yang dikirim yang diubah: tempat, catatan,
+     * tanggal, user_id (Pihak Kesatu: pengguna berperan admin atau teknisi) dan pic_id (Pihak Kedua:
      * PIC dari PD yang sama). Nama, NIP, dan jabatan kedua pihak tidak pernah diketik; selalu
      * disalin dari data pengguna/PIC saat disimpan, jadi menyimpan ulang memperbarui salinannya.
      * Data barang (lokasi, koordinat) diubah dari halaman Perangkat Terpasang. Tanggal BAST yang
      * berubah ikut mengubah tanggal serah/kembali pada barangnya.
+     *
+     * Bila ada data yang benar-benar berubah, berkas yang sudah diunggah dihapus (disk, tanpa log)
+     * karena tidak lagi cocok dengan datanya. Menyimpan tanpa perubahan mempertahankan berkas.
      *
      * @param  array<string, mixed>  $data
      *
@@ -94,6 +101,11 @@ class BastDraftService
 
             $bast->update($nilai);
 
+            // Data berubah: berkas yang sudah diunggah tidak lagi cocok, jadi dihapus.
+            if ($bast->wasChanged()) {
+                $this->berkas->hapusBerkasDraft($bast);
+            }
+
             if (isset($nilai['tanggal'])) {
                 $kolomTanggal = $bast->tipe === TipeBast::Penarikan ? 'tanggal_kembali' : 'tanggal_serah';
                 $bast->lines()->update([$kolomTanggal => $nilai['tanggal']]);
@@ -104,12 +116,8 @@ class BastDraftService
     }
 
     /**
-     * Menghapus BAST draft penyerahan: baris barangnya dihapus dan barangnya kembali ke gudang.
-     *
-     * @throws DistribusiException
-     */
-    /**
-     * Menghapus BAST draft penyerahan: baris barangnya dihapus dan barangnya kembali ke gudang.
+     * Menghapus BAST draft atau terunggah (penyerahan): baris barangnya dihapus dan barangnya
+     * kembali ke gudang; berkas yang sudah diunggah ikut dihapus dari disk.
      * Log penghapusan (satu baris per perangkat) satu-satunya jejak yang tersisa.
      *
      * @throws DistribusiException
@@ -143,14 +151,17 @@ class BastDraftService
                 ->whereIn('id', $stays->pluck('barang_id'))
                 ->update(['perangkat_daerah_id' => null]);
 
+            $this->berkas->hapusDiskSetelahCommit($bast->file_path);
+
             $bast->distribusiSerah()->delete();
             $bast->delete();
         });
     }
 
     /**
-     * Menghapus satu perangkat dari BAST draft: barangnya kembali ke gudang (kondisinya tetap).
-     * Bila itu perangkat terakhir, BAST-nya ikut dihapus.
+     * Menghapus satu perangkat dari BAST draft atau terunggah: barangnya kembali ke gudang
+     * (kondisinya tetap). Berkas yang sudah diunggah ikut dihapus. Bila itu perangkat terakhir,
+     * BAST-nya ikut dihapus.
      *
      * @throws DistribusiException
      */
@@ -187,6 +198,9 @@ class BastDraftService
             $this->catatHapus(PerubahanPerangkat::HAPUS_ITEM, $bast, $stay, $oleh, $alasan);
 
             $stay->delete();
+
+            // Daftar perangkat berubah, jadi berkas yang sudah diunggah tidak lagi cocok.
+            $this->berkas->hapusBerkasDraft($bast);
         });
     }
 
@@ -212,8 +226,8 @@ class BastDraftService
     }
 
     /**
-     * Mengunci baris BAST dan membaca ulang statusnya, supaya unggah atau tutup yang terjadi
-     * bersamaan tidak terlewat.
+     * Mengunci baris BAST dan membaca ulang statusnya, supaya unggah atau penyelesaian yang
+     * terjadi bersamaan tidak terlewat. Draft dan terunggah boleh; selesai ditolak.
      *
      * @throws DistribusiException
      */
@@ -225,12 +239,8 @@ class BastDraftService
             throw new DistribusiException('BAST tidak ditemukan.');
         }
 
-        if ($segar->status() === StatusBast::Terunggah) {
-            throw new DistribusiException('BAST sudah memiliki berkas bertanda tangan. Hapus berkas itu lebih dulu untuk mengubah atau menghapus BAST.');
-        }
-
-        if ($segar->status() === StatusBast::Ditutup) {
-            throw new DistribusiException('BAST yang sudah ditutup tidak dapat diubah atau dihapus.');
+        if ($segar->status() === StatusBast::Selesai) {
+            throw new DistribusiException('BAST yang sudah selesai tidak dapat diubah atau dihapus.');
         }
 
         return $segar;

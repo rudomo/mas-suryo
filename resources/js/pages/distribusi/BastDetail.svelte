@@ -65,7 +65,7 @@
         tanggal: string | null;
         tipe: "penyerahan" | "penarikan";
         tipe_label: string;
-        status: "draft" | "terunggah" | "ditutup";
+        status: "draft" | "terunggah" | "selesai";
         status_label: string;
         bisa_diubah: boolean;
         bisa_dihapus: boolean;
@@ -259,7 +259,7 @@
                     </p>
                 {/if}
 
-                {#if bast.ditutup}
+                {#if bast.selesai}
                     <div class="flex flex-col gap-0.5">
                         <span class="text-xs text-muted-foreground">
                             Ditutup

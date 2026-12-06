@@ -17,7 +17,7 @@ class RolesAndPermissionsSeeder extends Seeder
 
         'distribusi.view', 'distribusi.create', 'distribusi.update', 'distribusi.delete', 'distribusi.print',
 
-        'bast.view', 'bast.update', 'bast.close', 'bast.delete_draft', 'bast.print',
+        'bast.view', 'bast.update', 'bast.close', 'bast.delete_draft', 'bast.print', 'bast.reupload', 'bast.file_log',
 
         'perangkat_daerah.view', 'perangkat_daerah.create', 'perangkat_daerah.update', 'perangkat_daerah.delete',
 
@@ -36,7 +36,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'barang.view', 'barang.create', 'barang.update',
         'habis_pakai.view', 'habis_pakai.create', 'habis_pakai.update', 'stok.record',
         'distribusi.view', 'distribusi.create', 'distribusi.update', 'distribusi.delete', 'distribusi.print',
-        'bast.view', 'bast.update', 'bast.close', 'bast.delete_draft', 'bast.print',
+        'bast.view', 'bast.update', 'bast.close', 'bast.delete_draft', 'bast.print', 'bast.reupload',
         'perangkat_daerah.view',
         'pic.view', 'pic.invite', 'pic.revoke_invite',
         'kode.print',

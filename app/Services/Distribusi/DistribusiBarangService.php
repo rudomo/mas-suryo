@@ -15,6 +15,9 @@ use Illuminate\Support\Str;
 
 class DistribusiBarangService
 {
+    public function __construct(private readonly BastFileService $berkas)
+    {
+    }
     /**
      * Mengubah perangkat terpasang: lokasi instalasi, koordinat, kondisi, dan catatan.
      *
@@ -66,8 +69,8 @@ class DistribusiBarangService
             $stay->update($nilai);
 
             if (isset($data['kondisi_id']) && (int) $data['kondisi_id'] !== (int) $barang->kondisi_id) {
-                if ($bast->status() === StatusBast::Ditutup) {
-                    throw new DistribusiException('Kondisi tidak dapat diubah karena BAST sudah ditutup.');
+                if ($bast->status() === StatusBast::Selesai) {
+                    throw new DistribusiException('Kondisi tidak dapat diubah karena BAST sudah selesai.');
                 }
 
                 $baru = Kondisi::query()->find($data['kondisi_id']);
@@ -89,6 +92,9 @@ class DistribusiBarangService
                     'distribusi_barang_id' => null,
                     'catatan' => $catatan,
                 ]);
+                // Kondisi menentukan boleh tidaknya BAST diselesaikan, jadi berkas yang sudah
+                // diunggah tidak lagi dianggap cocok dan dihapus.
+                $this->berkas->hapusBerkasDraft($bast);
             }
 
             PerubahanPerangkat::create([

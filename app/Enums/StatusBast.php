@@ -7,14 +7,14 @@ enum StatusBast: string
 {
     case Draft = 'draft';
     case Terunggah = 'terunggah';
-    case Ditutup = 'ditutup';
+    case Selesai = 'selesai';
 
     public function label(): string
     {
         return match ($this) {
             self::Draft => 'Draft',
             self::Terunggah => 'Dokumen terunggah',
-            self::Ditutup => 'Ditutup',
+            self::Selesai => 'Selesai',
         };
     }
 }

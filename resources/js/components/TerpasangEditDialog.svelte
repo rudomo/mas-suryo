@@ -191,7 +191,7 @@
                                 />
                                 {#if bukanBaik}
                                     <p class="text-xs text-muted-foreground">
-                                        BAST tidak dapat ditutup selama ada
+                                        BAST tidak dapat diselesaikan selama ada
                                         perangkat yang tidak berkondisi Baik.
                                         Perubahan ini juga tercatat di riwayat
                                         kondisi perangkat.
@@ -202,8 +202,8 @@
                                     {stay.kondisi_nama}
                                 </p>
                                 <p class="text-xs text-muted-foreground">
-                                    Kondisi tidak dapat diubah karena BAST
-                                    sudah ditutup.
+                                    Kondisi tidak dapat diubah karena BAST sudah
+                                    selesai.
                                 </p>
                             {/if}
                             <InputError message={errors.kondisi_id} />
@@ -290,8 +290,8 @@
                             />
                             <p class="text-xs text-muted-foreground">
                                 Wajib diisi setiap kali. Catatan baru
-                                menggantikan yang lama; yang lama tetap tersimpan
-                                di log.
+                                menggantikan yang lama; yang lama tetap
+                                tersimpan di log.
                             </p>
                             <InputError message={errors.catatan} />
                         </div>

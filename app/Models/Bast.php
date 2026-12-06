@@ -13,14 +13,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * - penyerahan: stay dengan bast_serah_id = BAST ini
  * - penarikan : stay dengan bast_kembali_id = BAST ini
  *
- * Siklus: draft (data pihak dan PD boleh diedit, boleh dihapus) -> berkas bertanda tangan
- * diunggah (tidak boleh diedit atau dihapus; berkas boleh dihapus) -> ditutup (dibekukan).
+ * Siklus: draft (tanpa berkas) -> terunggah (draft dengan berkas bertanda tangan) -> selesai.
+ * Draft dan terunggah boleh diedit dan dihapus; mengubah data BAST menghapus berkasnya.
+ * Selesai membekukan BAST; hanya kolom berkas yang boleh berubah (unggah ulang), dan
+ * berkas lamanya disimpan di bast_file_logs.
  * Data pihak dan PD adalah snapshot saat dibuat, bukan relasi hidup.
  * Pembekuan juga dijaga di booted(); update massal lewat query builder melewatinya,
  * jadi selalu ubah lewat model.
  */
 class Bast extends Model
 {
+    /** Kolom berkas: satu-satunya yang boleh berubah pada BAST yang sudah selesai. */
+    public const KOLOM_BERKAS = ['file_path', 'file_nama', 'file_mime', 'file_ukuran'];
+
     protected $fillable = [
         'tipe', 'nomor_bast', 'perangkat_daerah_id', 'pic_id', 'user_id',
         'tanggal', 'tempat', 'file_path', 'catatan',
@@ -43,14 +48,21 @@ class Bast extends Model
     protected static function booted(): void
     {
         static::updating(function (Bast $bast): void {
-            if ($bast->getOriginal('closed_at') !== null) {
-                throw new \LogicException('BAST yang sudah ditutup tidak dapat diubah.');
+            if ($bast->getOriginal('closed_at') === null) {
+                return;
+            }
+
+            // BAST selesai: hanya kolom berkas (dan updated_at) yang boleh berubah.
+            $diizinkan = [...self::KOLOM_BERKAS, 'updated_at'];
+
+            if (array_diff(array_keys($bast->getDirty()), $diizinkan) !== []) {
+                throw new \LogicException('BAST yang sudah selesai tidak dapat diubah.');
             }
         });
 
         static::deleting(function (Bast $bast): void {
-            if ($bast->getOriginal('file_path') !== null || $bast->getOriginal('closed_at') !== null) {
-                throw new \LogicException('Hanya BAST berstatus draft yang dapat dihapus.');
+            if ($bast->getOriginal('closed_at') !== null) {
+                throw new \LogicException('BAST yang sudah selesai tidak dapat dihapus.');
             }
         });
     }
@@ -71,7 +83,7 @@ class Bast extends Model
         return $this->belongsTo(User::class);
     }
 
-    /** Petugas yang menutup (membekukan) BAST. */
+    /** Petugas yang menyelesaikan (membekukan) BAST. */
     public function penutup(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by');
@@ -87,6 +99,12 @@ class Bast extends Model
         return $this->hasMany(DistribusiBarang::class, 'bast_kembali_id');
     }
 
+    /** Berkas lama yang diganti setelah BAST selesai (hanya admin yang melihatnya). */
+    public function fileLogs(): HasMany
+    {
+        return $this->hasMany(BastFileLog::class);
+    }
+
     /** Baris barang pada dokumen ini, sesuai tipenya (untuk cetak BAST). */
     public function lines(): HasMany
     {
@@ -98,35 +116,48 @@ class Bast extends Model
     public function status(): StatusBast
     {
         return match (true) {
-            $this->closed_at !== null => StatusBast::Ditutup,
+            $this->closed_at !== null => StatusBast::Selesai,
             $this->file_path !== null => StatusBast::Terunggah,
             default => StatusBast::Draft,
         };
     }
 
-    /** Edit data pihak, PD, tanggal, tempat, dan catatan. */
+    /** Draft atau terunggah: BAST belum selesai. */
+    public function masihDraft(): bool
+    {
+        return $this->status() !== StatusBast::Selesai;
+    }
+
+    /** Edit data pihak, tanggal, tempat, dan catatan. Menghapus berkas yang sudah diunggah. */
     public function bisaDiubah(): bool
     {
-        return $this->status() === StatusBast::Draft;
+        return $this->masihDraft();
     }
 
     public function bisaDihapus(): bool
     {
-        return $this->status() === StatusBast::Draft;
+        return $this->masihDraft();
     }
 
+    /** Unggah berkas; di draft atau terunggah, berkas lama dihapus dari disk tanpa log. */
     public function bisaUnggahFile(): bool
     {
-        return $this->status() === StatusBast::Draft;
+        return $this->masihDraft();
     }
 
-    /** Hapus berkas (untuk mengganti berkas atau mengedit data lagi). */
+    /** Hapus berkas (terunggah kembali menjadi draft). */
     public function bisaHapusFile(): bool
     {
         return $this->status() === StatusBast::Terunggah;
     }
 
-    public function bisaDitutup(): bool
+    /** Unggah ulang setelah selesai; berkas lama masuk bast_file_logs. */
+    public function bisaGantiFileSelesai(): bool
+    {
+        return $this->status() === StatusBast::Selesai;
+    }
+
+    public function bisaDiselesaikan(): bool
     {
         return $this->status() === StatusBast::Terunggah;
     }

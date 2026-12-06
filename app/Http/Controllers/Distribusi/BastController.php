@@ -56,7 +56,7 @@ class BastController extends Controller
             ->when($status, fn ($qb) => match ($status) {
                 StatusBast::Draft => $qb->whereNull('file_path')->whereNull('closed_at'),
                 StatusBast::Terunggah => $qb->whereNotNull('file_path')->whereNull('closed_at'),
-                StatusBast::Ditutup => $qb->whereNotNull('closed_at'),
+                StatusBast::Selesai => $qb->whereNotNull('closed_at'),
             })
             ->when($q !== '', function ($qb) use ($q) {
                 $like = '%'.addcslashes($q, '%_\\').'%';

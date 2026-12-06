@@ -79,7 +79,7 @@
         tanggal_serah: string | null;
         bast_id: number;
         nomor_bast: string;
-        bast_status: "draft" | "terunggah" | "ditutup";
+        bast_status: "draft" | "terunggah" | "selesai";
         bisa_ubah_kondisi: boolean;
         bisa_dihapus: boolean;
         jumlah_item_bast: number;
