@@ -16,6 +16,7 @@ use App\Http\Controllers\Pic\PicInviteController;
 use App\Http\Controllers\Pic\PicPortalController;
 use App\Http\Controllers\Distribusi\PerangkatTerpasangController;
 use App\Http\Controllers\Distribusi\BastController;
+use App\Http\Controllers\Distribusi\BastFileController;
 
 Route::inertia('/', 'Welcome')->name('home');
 
@@ -144,6 +145,21 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::delete('bast/{bast}', [BastController::class, 'destroy'])
             ->middleware('permission:bast.delete_draft')
             ->name('bast.destroy');
+        Route::get('bast/{bast}/file', [BastFileController::class, 'show'])
+            ->middleware('permission:bast.view')
+            ->name('bast.file.show');
+        Route::post('bast/{bast}/file', [BastFileController::class, 'store'])
+            ->middleware('permission:bast.update|bast.reupload')
+            ->name('bast.file.store');
+        Route::delete('bast/{bast}/file', [BastFileController::class, 'destroy'])
+            ->middleware('permission:bast.update')
+            ->name('bast.file.destroy');
+        Route::post('bast/{bast}/selesai', [BastFileController::class, 'selesai'])
+            ->middleware('permission:bast.close')
+            ->name('bast.selesai');
+        Route::get('bast/{bast}/file-lama/{log}', [BastFileController::class, 'lama'])
+            ->middleware('permission:bast.file_log')
+            ->name('bast.file_lama');
     });
     // -------------------------------------- Log
     Route::prefix('log')->name('log.')->group(function () {

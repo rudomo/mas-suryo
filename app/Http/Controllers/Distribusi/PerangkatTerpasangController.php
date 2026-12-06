@@ -145,6 +145,7 @@ class PerangkatTerpasangController extends Controller
                     // Kondisi can change until the BAST is closed; delete only while it is a draft.
                     'bisa_ubah_kondisi' => $s->bastSerah->status() !== StatusBast::Selesai,
                     'bisa_dihapus' => $s->bastSerah->bisaDihapus(),
+                    'bast_ada_berkas' => $s->bastSerah->file_path !== null,
                     'jumlah_item_bast' => (int) ($jumlahItem[$s->bast_serah_id] ?? 1),
                 ])->values(),
                 'total' => $paginator->total(),

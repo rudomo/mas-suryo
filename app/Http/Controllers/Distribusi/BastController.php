@@ -5,20 +5,23 @@ namespace App\Http\Controllers\Distribusi;
 use App\Enums\StatusBast;
 use App\Enums\TipeBast;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Distribusi\BastUpdateRequest;
 use App\Models\Bast;
+use App\Models\BastFileLog;
 use App\Models\DistribusiBarang;
 use App\Models\PerangkatDaerah;
-use App\Models\User;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Inertia\Response;
-use App\Http\Requests\Distribusi\BastUpdateRequest;
 use App\Models\Pic;
+use App\Models\User;
 use App\Services\Distribusi\BastDraftService;
+use App\Services\Distribusi\BastFileService;
 use App\Services\Distribusi\DistribusiException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class BastController extends Controller
 {
@@ -75,7 +78,7 @@ class BastController extends Controller
                 });
             });
 
-        // Status is derived (see Bast::status()): draft 0, terunggah 1, ditutup 2.
+        // Status is derived (see Bast::status()): draft 0, terunggah 1, selesai 2.
         match ($sort) {
             'tanggal' => $query->orderBy('tanggal', $dir),
             'tipe' => $query->orderBy('tipe', $dir),
@@ -100,8 +103,6 @@ class BastController extends Controller
                         ? $b->distribusiKembali
                         : $b->distribusiSerah;
 
-
-
                     return [
                         'id' => $b->id,
                         'nomor_bast' => $b->nomor_bast,
@@ -112,6 +113,8 @@ class BastController extends Controller
                         'status_label' => $b->status()->label(),
                         'bisa_diubah' => $b->bisaDiubah(),
                         'bisa_dihapus' => $b->bisaDihapus() && $b->tipe === TipeBast::Penyerahan,
+                        // Editing or deleting a BAST removes its uploaded file; the dialogs warn.
+                        'ada_berkas' => $b->file_path !== null,
                         'perangkat_daerah_nama' => $b->perangkat_daerah_nama,
                         'perangkat_daerah_kode' => $b->perangkatDaerah?->kode_perangkat_daerah,
                         'pic_nama' => $b->pihak_dua_nama,
@@ -145,6 +148,7 @@ class BastController extends Controller
                 ->get(['id', 'nama']),
         ]);
     }
+
     public function show(Bast $bast): Response
     {
         return Inertia::render('distribusi/BastDetail', [
@@ -185,6 +189,8 @@ class BastController extends Controller
             'tanggal' => $bast->tanggal?->toDateString(),
             'tempat' => $bast->tempat,
             'catatan' => $bast->catatan,
+            // A change to the BAST data removes the uploaded file; the dialog warns about it.
+            'ada_berkas' => $bast->file_path !== null,
             // The copies printed on the BAST now; only used when the chosen person is no longer listed.
             'pihak_satu' => [
                 'nama' => $bast->pihak_satu_nama,
@@ -217,6 +223,8 @@ class BastController extends Controller
 
     public function update(BastUpdateRequest $request, Bast $bast, BastDraftService $draft): RedirectResponse
     {
+        $adaBerkas = $bast->file_path !== null;
+
         try {
             $draft->perbarui($bast, $request->dataForService());
         } catch (DistribusiException $e) {
@@ -224,9 +232,13 @@ class BastController extends Controller
             throw ValidationException::withMessages(['bast' => $e->getMessage()]);
         }
 
+        // The service removes the uploaded file when the data really changed.
+        $berkasDihapus = $adaBerkas && $bast->refresh()->file_path === null;
+
         Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => 'BAST '.$bast->nomor_bast.' diperbarui.',
+            'type' => $berkasDihapus ? 'info' : 'success',
+            'message' => 'BAST '.$bast->nomor_bast.' diperbarui.'
+                .($berkasDihapus ? ' Berkas yang sudah diunggah dihapus karena datanya berubah; unggah ulang berkas yang sesuai.' : ''),
         ]);
 
         return back();
@@ -246,7 +258,7 @@ class BastController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => 'Draft BAST '.$bast->nomor_bast.' dihapus. Perangkatnya kembali ke gudang.',
+            'message' => 'BAST '.$bast->nomor_bast.' dihapus. Perangkatnya kembali ke gudang.',
         ]);
 
         // From the detail page the BAST no longer exists afterwards, so go to the list;
@@ -264,6 +276,9 @@ class BastController extends Controller
     public function detail(Bast $bast): array
     {
         $bast->loadMissing('penutup:id,name');
+
+        // $user = request()->user();
+        $user = Auth::user();
 
         // The device rows depend on the BAST type (see Bast::lines()).
         $stays = $bast->lines()
@@ -285,6 +300,15 @@ class BastController extends Controller
             'status_label' => $bast->status()->label(),
             'bisa_diubah' => $bast->bisaDiubah(),
             'bisa_dihapus' => $bast->bisaDihapus() && $bast->tipe === TipeBast::Penyerahan,
+            'bisa_unggah_file' => $bast->bisaUnggahFile(),
+            'bisa_hapus_file' => $bast->bisaHapusFile(),
+            'bisa_ganti_file_selesai' => $bast->bisaGantiFileSelesai(),
+            'bisa_diselesaikan' => $bast->bisaDiselesaikan(),
+            // Penyerahan devices whose kondisi is not Baik: finishing is blocked while any exist.
+            // Empty for penarikan and for a BAST that is already selesai.
+            'bukan_baik' => $bast->masihDraft()
+                ? app(BastFileService::class)->perangkatBukanBaik($bast)
+                : [],
             'tempat' => $bast->tempat,
             'catatan' => $bast->catatan,
             'perangkat_daerah_nama' => $bast->perangkat_daerah_nama,
@@ -305,6 +329,24 @@ class BastController extends Controller
                     'mime' => $bast->file_mime,
                     'ukuran' => $bast->file_ukuran,
                 ]
+                : null,
+            // Replaced files after the BAST was finished; only for people with bast.file_log (admin).
+            'file_logs' => $user?->can('bast.file_log')
+                ? $bast->fileLogs()
+                    ->with('user:id,name')
+                    ->orderByDesc('created_at')
+                    ->orderByDesc('id')
+                    ->get()
+                    ->map(fn (BastFileLog $l) => [
+                        'id' => $l->id,
+                        'file_nama' => $l->file_nama,
+                        'file_mime' => $l->file_mime,
+                        'file_ukuran' => $l->file_ukuran,
+                        'alasan' => $l->alasan,
+                        'oleh' => $l->user?->name,
+                        'pada' => $l->created_at?->toIso8601String(),
+                    ])
+                    ->values()
                 : null,
             'ditutup' => $bast->closed_at !== null
                 ? [
