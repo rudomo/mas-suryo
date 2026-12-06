@@ -40,6 +40,7 @@
         tanggal: string | null;
         tempat: string | null;
         catatan: string | null;
+        ada_berkas: boolean;
         pihak_satu: Pihak;
         pihak_dua: Pihak;
         petugas_id: number | null;
@@ -270,6 +271,18 @@
                                     class="text-destructive whitespace-pre-line"
                                 >
                                     {errors.bast}
+                                </AlertDescription>
+                            </Alert>
+                        {/if}
+
+                        {#if data.ada_berkas}
+                            <Alert>
+                                <AlertDescription>
+                                    BAST ini sudah memiliki berkas bertanda
+                                    tangan. Jika ada data yang berubah, berkas
+                                    tersebut dihapus dan harus diunggah ulang.
+                                    Menyimpan tanpa perubahan mempertahankan
+                                    berkas.
                                 </AlertDescription>
                             </Alert>
                         {/if}

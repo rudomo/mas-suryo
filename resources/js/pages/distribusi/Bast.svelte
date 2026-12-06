@@ -68,6 +68,7 @@
         status_label: string;
         bisa_diubah: boolean;
         bisa_dihapus: boolean;
+        ada_berkas: boolean;
         perangkat_daerah_nama: string;
         perangkat_daerah_kode: string | null;
         pic_nama: string;
@@ -84,7 +85,11 @@
     let editOpen = $state(false);
     let editId = $state<number | null>(null);
     let hapusOpen = $state(false);
-    let hapusTarget = $state<{ id: number; nomor_bast: string } | null>(null);
+    let hapusTarget = $state<{
+        id: number;
+        nomor_bast: string;
+        ada_berkas: boolean;
+    } | null>(null);
 
     /* ---------- upload berkas (hanya unggahan pertama; selebihnya di halaman detail) ---------- */
     let uploadOpen = $state(false);
@@ -335,6 +340,7 @@
                         hapusTarget = {
                             id: row.id,
                             nomor_bast: row.nomor_bast,
+                            ada_berkas: row.ada_berkas,
                         };
                         hapusOpen = true;
                     }}

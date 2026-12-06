@@ -21,6 +21,7 @@
         kode: string;
         nomor_bast: string;
         jumlah_item_bast: number;
+        bast_ada_berkas: boolean;
     };
 
     let {
@@ -61,6 +62,17 @@
                             <AlertDescription class="text-destructive">
                                 Ini perangkat terakhir pada BAST ini. Draft
                                 BAST-nya akan ikut dihapus.
+                            </AlertDescription>
+                        </Alert>
+                    {/if}
+
+                    {#if stay.bast_ada_berkas}
+                        <Alert>
+                            <AlertDescription>
+                                BAST ini sudah memiliki berkas bertanda tangan.
+                                Menghapus perangkat mengubah daftar perangkat,
+                                jadi berkas tersebut ikut dihapus dan harus
+                                diunggah ulang.
                             </AlertDescription>
                         </Alert>
                     {/if}

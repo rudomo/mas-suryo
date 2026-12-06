@@ -31,6 +31,7 @@
         catatan: string | null;
         nomor_bast: string;
         bisa_ubah_kondisi: boolean;
+        bast_ada_berkas: boolean;
     };
     type KondisiOption = { id: number; kondisi: string };
 
@@ -92,6 +93,15 @@
             baikId !== null &&
             kondisi !== "" &&
             kondisi !== String(baikId),
+    );
+
+    // Changing the kondisi removes the file already uploaded on the BAST.
+    const berkasDihapus = $derived(
+        stay !== null &&
+            stay.bast_ada_berkas &&
+            stay.bisa_ubah_kondisi &&
+            kondisi !== "" &&
+            kondisi !== String(stay.kondisi_id),
     );
 
     /** Fills the field as "latitude, longitude"; the server stores it as "longitude,latitude". */
@@ -195,6 +205,14 @@
                                         perangkat yang tidak berkondisi Baik.
                                         Perubahan ini juga tercatat di riwayat
                                         kondisi perangkat.
+                                    </p>
+                                {/if}
+                                {#if berkasDihapus}
+                                    <p class="text-xs text-destructive">
+                                        BAST ini sudah memiliki berkas bertanda
+                                        tangan. Mengubah kondisi menghapus
+                                        berkas tersebut dan harus diunggah
+                                        ulang.
                                     </p>
                                 {/if}
                             {:else}

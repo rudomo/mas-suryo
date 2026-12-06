@@ -23,6 +23,7 @@
     import BastDokumenCard from "@/components/BastDokumenCard.svelte";
     import BastEditDialog from "@/components/BastEditDialog.svelte";
     import BastHapusDialog from "@/components/BastHapusDialog.svelte";
+    import BastRiwayatFileCard from "@/components/BastRiwayatFileCard.svelte";
     import CategoryIcon from "@/components/CategoryIcon.svelte";
     import KondisiBadge from "@/components/KondisiBadge.svelte";
     import StatusBastBadge from "@/components/StatusBastBadge.svelte";
@@ -245,6 +246,11 @@
         </div>
     </div>
 
+    <!-- Riwayat file (admin) -->
+    {#if bast.file_logs && bast.file_logs.length > 0}
+        <BastRiwayatFileCard bastId={bast.id} logs={bast.file_logs} />
+    {/if}
+
     <!-- Pihak -->
     <div class="grid gap-4 md:grid-cols-2">
         {@render pihakCard("Pihak Kesatu", bast.pihak_satu, null)}
@@ -418,7 +424,11 @@
     {#if tampilHapus}
         <BastHapusDialog
             bind:open={hapusOpen}
-            bast={{ id: bast.id, nomor_bast: bast.nomor_bast }}
+            bast={{
+                id: bast.id,
+                nomor_bast: bast.nomor_bast,
+                ada_berkas: bast.file !== null,
+            }}
             dariDetail
         />
     {/if}

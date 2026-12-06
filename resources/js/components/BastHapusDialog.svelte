@@ -21,10 +21,17 @@
         dariDetail = false,
     }: {
         open?: boolean;
-        bast: { id: number; nomor_bast: string } | null;
+        bast: {
+            id: number;
+            nomor_bast: string;
+            /** A BAST with an uploaded file loses the file when it is deleted. */
+            ada_berkas?: boolean;
+        } | null;
         /** On the detail page the BAST is gone after deleting, so the server goes to the list. */
         dariDetail?: boolean;
     } = $props();
+
+    const adaBerkas = $derived(bast?.ada_berkas ?? false);
 </script>
 
 <Dialog bind:open>
@@ -38,11 +45,22 @@
                     </span>
                     akan dihapus.
                 {/if}
-                Semua perangkat di BAST ini dikembalikan ke gudang. Nomor BAST tidak
-                dipakai ulang dan tindakan ini tidak dapat dibatalkan.
             </DialogDescription>
         </DialogHeader>
-
+        <div
+            class="bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 p-3 rounded-xl"
+        >
+            <ul class="list-disc space-y-2 pl-5 text-sm">
+                <li>Semua perangkat di BAST ini dikembalikan ke gudang.</li>
+                <li>Nomor BAST tidak dipakai ulang.</li>
+                <li>
+                    {#if adaBerkas}
+                        Berkas diunggah akan dihapus dari server.
+                    {/if}
+                </li>
+                <li>Tindakan ini tidak dapat dibatalkan.</li>
+            </ul>
+        </div>
         {#if bast}
             <Form
                 {...BastController.destroy.form(bast.id)}

@@ -81,6 +81,7 @@
         nomor_bast: string;
         bast_status: "draft" | "terunggah" | "selesai";
         bisa_ubah_kondisi: boolean;
+        bast_ada_berkas: boolean;
         bisa_dihapus: boolean;
         jumlah_item_bast: number;
     };
