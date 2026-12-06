@@ -26,8 +26,6 @@
         nama: string;
         kode: string | null;
         serial: string | null;
-        kondisi_id: number;
-        kondisi_nama: string | null;
         nomor_bast: string;
     };
     type Orang = {
@@ -44,16 +42,13 @@
         pics: Orang[];
         perangkat: Perangkat[];
     };
-    type KondisiOption = { id: number; kondisi: string };
 
     let {
         open = $bindable(false),
         stay,
-        kondisiOptions,
     }: {
         open?: boolean;
         stay: { id: number; nama: string; kode: string } | null;
-        kondisiOptions: KondisiOption[];
     } = $props();
 
     /** Today as YYYY-MM-DD in the browser's local time zone. */
@@ -70,7 +65,6 @@
     let loadToken = 0;
 
     let stayIds = $state<string[]>([]);
-    let kondisiPer = $state<Record<string, string>>({});
     let pic = $state("");
     let tanggal = $state(todayLocal());
     let tempat = $state("");
@@ -126,13 +120,6 @@
 
             data = hasil;
             stayIds = [String(id)];
-            // Every device starts with its current kondisi as the kondisi kembali.
-            kondisiPer = Object.fromEntries(
-                hasil.perangkat.map((p) => [
-                    String(p.stay_id),
-                    String(p.kondisi_id),
-                ]),
-            );
             pic = String(hasil.pic_id ?? "");
             tanggal = todayLocal();
             tempat = "";
@@ -168,21 +155,6 @@
             : [],
     );
 
-    // Hilang belongs to the missing-device flow (a later stage), so it is not offered here.
-    const kondisiOpts = $derived(
-        kondisiOptions.filter((k) => k.kondisi !== "Hilang"),
-    );
-
-    const dipilih = $derived(
-        data
-            ? stayIds
-                  .map((id) =>
-                      data!.perangkat.find((p) => String(p.stay_id) === id),
-                  )
-                  .filter((p): p is Perangkat => p !== undefined)
-            : [],
-    );
-
     const itemsError = $derived(
         errors.items ??
             Object.entries(errors).find(([key]) =>
@@ -199,6 +171,7 @@
             return;
         }
 
+        // No kondisi is sent: the server uses each device's current kondisi as the kondisi kembali.
         router.post(
             PenarikanController.store.url(),
             {
@@ -207,10 +180,7 @@
                 tanggal,
                 tempat,
                 catatan,
-                items: stayIds.map((id) => ({
-                    stay_id: Number(id),
-                    kondisi_id: Number(kondisiPer[id]),
-                })),
+                items: stayIds.map((id) => ({ stay_id: Number(id) })),
             },
             {
                 preserveScroll: true,
@@ -234,7 +204,7 @@
 
 <Dialog bind:open>
     <DialogContent
-        class="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-2xl"
+        class="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-xl"
     >
         <DialogHeader>
             <DialogTitle>Penarikan Perangkat &amp; BAST</DialogTitle>
@@ -295,9 +265,7 @@
                         </Alert>
                     {/if}
 
-                    <div
-                        class="grid gap-2 border-b border-slate-200 pb-4 dark:border-slate-800"
-                    >
+                    <div class="grid gap-2">
                         <Label for="tarik-perangkat">
                             Daftar Perangkat
                             <span class="text-destructive">*</span>
@@ -310,99 +278,36 @@
                             emptyText="Tidak ada perangkat yang dapat ditarik."
                             hideHintOnMobile
                         />
-                        <p class="text-xs text-muted-foreground">
+                        <!-- <p class="text-xs text-muted-foreground">
                             Hanya perangkat pada BAST penyerahan yang sudah
                             selesai.
-                        </p>
+                        </p> -->
                         <InputError message={itemsError} />
                     </div>
 
-                    {#if dipilih.length > 0}
-                        <div class="grid gap-2">
-                            <span class="text-sm font-medium">
-                                Kondisi saat dikembalikan
-                            </span>
-                            <ul class="grid gap-2">
-                                {#each dipilih as p (p.stay_id)}
-                                    <li
-                                        class="flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between"
-                                    >
-                                        <div class="min-w-0">
-                                            <p
-                                                class="text-sm leading-snug font-medium"
-                                            >
-                                                {p.nama}
-                                            </p>
-                                            <p
-                                                class="font-mono text-xs break-all text-muted-foreground"
-                                            >
-                                                {p.kode ?? "-"} · BAST
-                                                {p.nomor_bast}
-                                            </p>
-                                        </div>
-                                        <div class="shrink-0 sm:w-44">
-                                            <label
-                                                class="sr-only"
-                                                for="tarik-kondisi-{p.stay_id}"
-                                            >
-                                                Kondisi kembali {p.nama}
-                                            </label>
-                                            <select
-                                                id="tarik-kondisi-{p.stay_id}"
-                                                class="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                                                bind:value={
-                                                    kondisiPer[
-                                                        String(p.stay_id)
-                                                    ]
-                                                }
-                                            >
-                                                {#each kondisiOpts as k (k.id)}
-                                                    <option
-                                                        value={String(k.id)}
-                                                    >
-                                                        {k.kondisi}
-                                                    </option>
-                                                {/each}
-                                            </select>
-                                        </div>
-                                    </li>
-                                {/each}
-                            </ul>
-                            <p class="text-xs text-muted-foreground">
-                                Perangkat kembali ke gudang dengan kondisi ini.
-                                Bila berbeda dari kondisi sekarang, perubahannya
-                                tercatat di riwayat kondisi perangkat.
-                            </p>
-                        </div>
-                    {/if}
+                    <Alert>
+                        <AlertDescription>
+                            Jika ada perubahan kondisi alat saat penarikan, ubah
+                            dulu kondisi dengan menu "Ubah Kondisi".
+                        </AlertDescription>
+                    </Alert>
 
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="grid content-start gap-2">
-                            <span class="text-sm font-medium">
-                                Perangkat Daerah
-                            </span>
-                            <p class="text-sm break-words">
-                                {data.perangkat_daerah_nama}
-                            </p>
-                        </div>
-
-                        <div class="grid content-start gap-2">
-                            <Label for="tarik-pic">
-                                PIC Perangkat Daerah
-                                <span class="text-destructive">*</span>
-                            </Label>
-                            <SearchableSelect
-                                id="tarik-pic"
-                                name="pic_id"
-                                bind:value={pic}
-                                options={picOptions}
-                                placeholder="Pilih PIC…"
-                                emptyText="Perangkat daerah ini belum punya PIC aktif."
-                                required
-                                hideHintOnMobile
-                            />
-                            <InputError message={errors.pic_id} />
-                        </div>
+                    <div class="grid gap-2">
+                        <Label for="tarik-pic">
+                            PIC Perangkat Daerah
+                            <span class="text-destructive">*</span>
+                        </Label>
+                        <SearchableSelect
+                            id="tarik-pic"
+                            name="pic_id"
+                            bind:value={pic}
+                            options={picOptions}
+                            placeholder="Pilih PIC…"
+                            emptyText="Perangkat daerah ini belum punya PIC aktif."
+                            required
+                            hideHintOnMobile
+                        />
+                        <InputError message={errors.pic_id} />
                     </div>
 
                     <div class="grid gap-4 sm:grid-cols-2">
@@ -445,9 +350,6 @@
                             maxlength={1000}
                             rows={3}
                         />
-                        <p class="text-xs text-muted-foreground">
-                            Catatan untuk BAST penarikan ini.
-                        </p>
                         <InputError message={errors.catatan} />
                     </div>
                 </div>

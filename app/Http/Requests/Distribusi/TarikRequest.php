@@ -40,7 +40,7 @@ class TarikRequest extends FormRequest
                 Rule::exists('distribusi_barangs', 'id'),
             ],
             'items.*.kondisi_id' => [
-                'required',
+                'nullable',
                 'integer',
                 Rule::exists('kondisis', 'id'),
             ],

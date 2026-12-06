@@ -357,11 +357,7 @@
     stay={kondisiTarget}
     {kondisiOptions}
 />
-<TerpasangTarikDialog
-    bind:open={tarikOpen}
-    stay={tarikTarget}
-    {kondisiOptions}
-/>
+<TerpasangTarikDialog bind:open={tarikOpen} stay={tarikTarget} />
 <TerpasangHapusDialog bind:open={hapusOpen} stay={hapusTarget} />
 
 {#snippet sortLabel(label: string, key: SortKey)}

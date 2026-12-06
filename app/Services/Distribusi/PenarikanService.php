@@ -96,7 +96,13 @@ class PenarikanService
                 ->get()
                 ->keyBy('id');
 
-            $kondisis = Kondisi::query()->whereIn('id', $items->pluck('kondisi_id'))->get()->keyBy('id');
+            $kondisis = Kondisi::query()
+                ->whereIn('id', $items->pluck('kondisi_id')->filter()->merge($barangs->pluck('kondisi_id'))->unique())
+                ->get()
+                ->keyBy('id');
+
+            // Without an explicit kondisi_id the device comes back in its current kondisi (read under the lock).
+            $kondisiKembali = fn (array $item, ?Barang $barang): ?Kondisi => $kondisis[$item['kondisi_id'] > 0 ? $item['kondisi_id'] : (int) $barang?->kondisi_id] ?? null;
 
             $masalah = [];
 
@@ -107,7 +113,7 @@ class PenarikanService
                 $nama = $barang
                     ? $barang->nama.' ('.($barang->kode ?: 'ID '.$barang->id).')'
                     : 'Perangkat ID '.$stay->barang_id;
-                $kondisi = $kondisis[$item['kondisi_id']] ?? null;
+                $kondisi = $kondisiKembali($item, $barang);
                 $bastSerah = $basts[$stay->bast_serah_id];
 
                 if (! $barang) {
@@ -153,7 +159,7 @@ class PenarikanService
             foreach ($items as $item) {
                 $stay = $stays[$item['stay_id']];
                 $barang = $barangs[$stay->barang_id];
-                $kondisi = $kondisis[$item['kondisi_id']];
+                $kondisi = $kondisiKembali($item, $barang);
                 $kondisiLama = $barang->kondisi_id;
 
                 $stay->update([
