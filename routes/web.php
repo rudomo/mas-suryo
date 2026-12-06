@@ -17,6 +17,7 @@ use App\Http\Controllers\Pic\PicPortalController;
 use App\Http\Controllers\Distribusi\PerangkatTerpasangController;
 use App\Http\Controllers\Distribusi\BastController;
 use App\Http\Controllers\Distribusi\BastFileController;
+use App\Http\Controllers\Distribusi\PenarikanController;
 
 Route::inertia('/', 'Welcome')->name('home');
 
