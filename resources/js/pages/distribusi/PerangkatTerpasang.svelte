@@ -52,12 +52,14 @@
     } from "@/components/ui/table";
     import { index as bastIndex } from "@/routes/distribusi/bast";
     import { can } from "@/lib/can";
+    import Package from "@lucide/svelte/icons/package";
     import Pencil from "@lucide/svelte/icons/pencil";
     import RefreshCw from "@lucide/svelte/icons/refresh-cw";
     import Trash2 from "@lucide/svelte/icons/trash-2";
     import TerpasangEditDialog from "@/components/TerpasangEditDialog.svelte";
     import TerpasangHapusDialog from "@/components/TerpasangHapusDialog.svelte";
     import TerpasangKondisiDialog from "@/components/TerpasangKondisiDialog.svelte";
+    import TerpasangTarikDialog from "@/components/TerpasangTarikDialog.svelte";
 
     type SortKey = "nama" | "pd" | "pic" | "kondisi" | "tanggal";
     type Stay = {
@@ -84,6 +86,7 @@
         bast_status: "draft" | "terunggah" | "selesai";
         bast_ada_berkas: boolean;
         bisa_dihapus: boolean;
+        bisa_ditarik: boolean;
         jumlah_item_bast: number;
     };
     type KategoriOption = { id: number; nama: string; icon: string | null };
@@ -126,16 +129,21 @@
     );
     let pasangOpen = $state(false);
 
-    // Row actions: "Lihat BAST", "Edit", "Ubah Kondisi" and "Hapus"; "Tarik" is added in the penarikan stage.
+    // Row actions: "Lihat BAST", "Edit", "Ubah Kondisi", "Tarik" and "Hapus".
     const canViewBast = $derived(can("bast.view"));
     const canUpdate = $derived(can("distribusi.update"));
+    const canTarik = $derived(can("distribusi.create"));
     const canDelete = $derived(can("distribusi.delete"));
-    const hasRowActions = $derived(canViewBast || canUpdate || canDelete);
+    const hasRowActions = $derived(
+        canViewBast || canUpdate || canTarik || canDelete,
+    );
 
     let editOpen = $state(false);
     let editTarget = $state<Stay | null>(null);
     let kondisiOpen = $state(false);
     let kondisiTarget = $state<Stay | null>(null);
+    let tarikOpen = $state(false);
+    let tarikTarget = $state<Stay | null>(null);
     let hapusOpen = $state(false);
     let hapusTarget = $state<Stay | null>(null);
 
@@ -305,6 +313,26 @@
                     Ubah Kondisi
                 </DropdownMenuItem>
             {/if}
+            {#if canTarik}
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    disabled={!row.bisa_ditarik}
+                    onSelect={() => {
+                        tarikTarget = row;
+                        tarikOpen = true;
+                    }}
+                >
+                    <Package />
+                    <span class="flex flex-col">
+                        Tarik
+                        {#if !row.bisa_ditarik}
+                            <span class="text-xs text-muted-foreground">
+                                BAST penyerahan belum selesai
+                            </span>
+                        {/if}
+                    </span>
+                </DropdownMenuItem>
+            {/if}
             {#if canDelete}
                 <DropdownMenuItem
                     variant="destructive"
@@ -327,6 +355,11 @@
 <TerpasangKondisiDialog
     bind:open={kondisiOpen}
     stay={kondisiTarget}
+    {kondisiOptions}
+/>
+<TerpasangTarikDialog
+    bind:open={tarikOpen}
+    stay={tarikTarget}
     {kondisiOptions}
 />
 <TerpasangHapusDialog bind:open={hapusOpen} stay={hapusTarget} />
