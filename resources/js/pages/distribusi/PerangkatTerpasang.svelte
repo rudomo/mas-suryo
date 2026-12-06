@@ -52,7 +52,7 @@
     } from "@/components/ui/table";
     import { index as bastIndex } from "@/routes/distribusi/bast";
     import { can } from "@/lib/can";
-    import Package from "@lucide/svelte/icons/package";
+    import Tarik from "@lucide/svelte/icons/corner-up-left";
     import Pencil from "@lucide/svelte/icons/pencil";
     import RefreshCw from "@lucide/svelte/icons/refresh-cw";
     import Trash2 from "@lucide/svelte/icons/trash-2";
@@ -322,7 +322,7 @@
                         tarikOpen = true;
                     }}
                 >
-                    <Package />
+                    <Tarik />
                     <span class="flex flex-col">
                         Tarik
                         {#if !row.bisa_ditarik}
