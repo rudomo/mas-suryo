@@ -112,7 +112,7 @@ class BastController extends Controller
                         'status' => $b->status()->value,
                         'status_label' => $b->status()->label(),
                         'bisa_diubah' => $b->bisaDiubah(),
-                        'bisa_dihapus' => $b->bisaDihapus() && $b->tipe === TipeBast::Penyerahan,
+                        'bisa_dihapus' => $b->bisaDihapus(),
                         // Editing or deleting a BAST removes its uploaded file; the dialogs warn.
                         'ada_berkas' => $b->file_path !== null,
                         'perangkat_daerah_nama' => $b->perangkat_daerah_nama,
@@ -258,7 +258,10 @@ class BastController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => 'BAST '.$bast->nomor_bast.' dihapus. Perangkatnya kembali ke gudang.',
+            'message' => 'BAST '.$bast->nomor_bast.' dihapus. '
+                .($bast->tipe === TipeBast::Penarikan
+                    ? 'Perangkatnya kembali terpasang di perangkat daerah.'
+                    : 'Perangkatnya kembali ke gudang.'),
         ]);
 
         // From the detail page the BAST no longer exists afterwards, so go to the list;
@@ -280,12 +283,15 @@ class BastController extends Controller
         // $user = request()->user();
         $user = Auth::user();
 
-        // The device rows depend on the BAST type (see Bast::lines()).
+        // The device rows depend on the BAST type (see Bast::lines()). A penyerahan row links to the
+        // penarikan BAST that pulled the device back (if any); a penarikan row links back to its penyerahan.
         $stays = $bast->lines()
             ->with([
                 'barang' => fn ($q) => $q->withTrashed()->with('kategoriBarang:id,nama,icon'),
                 'kondisiSerah:id,kondisi',
                 'kondisiKembali:id,kondisi',
+                'bastKembali:id,nomor_bast,file_path,closed_at',
+                'bastSerah:id,nomor_bast',
             ])
             ->orderBy('id')
             ->get();
@@ -299,7 +305,9 @@ class BastController extends Controller
             'status' => $bast->status()->value,
             'status_label' => $bast->status()->label(),
             'bisa_diubah' => $bast->bisaDiubah(),
-            'bisa_dihapus' => $bast->bisaDihapus() && $bast->tipe === TipeBast::Penyerahan,
+            'bisa_dihapus' => $bast->bisaDihapus(),
+            // A draft or terunggah penarikan: each device can be removed from it (the page checks the permission).
+            'bisa_hapus_item' => $bast->tipe === TipeBast::Penarikan && $bast->bisaDihapus(),
             'bisa_unggah_file' => $bast->bisaUnggahFile(),
             'bisa_hapus_file' => $bast->bisaHapusFile(),
             'bisa_ganti_file_selesai' => $bast->bisaGantiFileSelesai(),
@@ -369,6 +377,25 @@ class BastController extends Controller
                 'lokasi_penempatan' => $s->lokasi_penempatan,
                 'koordinat' => $this->koordinat($s->long_lat),
                 'catatan' => $s->catatan,
+                                // On a penyerahan BAST: the penarikan BAST that pulled this device back, with its
+                // status (a draft penarikan can still be deleted, so the page shows it as such).
+                'ditarik' => $bast->tipe === TipeBast::Penyerahan && $s->bastKembali
+                    ? [
+                        'bast_id' => $s->bastKembali->id,
+                        'nomor_bast' => $s->bastKembali->nomor_bast,
+                        'tanggal' => $s->tanggal_kembali?->toDateString(),
+                        'status' => $s->bastKembali->status()->value,
+                        'status_label' => $s->bastKembali->status()->label(),
+                        'kondisi_kembali' => $s->kondisiKembali?->kondisi,
+                    ]
+                    : null,
+                // On a penarikan BAST: the penyerahan BAST this device came from.
+                'bast_serah' => $bast->tipe === TipeBast::Penarikan && $s->bastSerah
+                    ? [
+                        'bast_id' => $s->bastSerah->id,
+                        'nomor_bast' => $s->bastSerah->nomor_bast,
+                    ]
+                    : null,
             ])->values(),
         ];
     }

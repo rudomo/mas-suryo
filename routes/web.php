@@ -133,6 +133,15 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::delete('perangkat-terpasang/{stay}', [PerangkatTerpasangController::class, 'destroy'])
             ->middleware('permission:distribusi.delete')
             ->name('terpasang.destroy');
+        Route::get('perangkat-terpasang/{stay}/tarik-data', [PerangkatTerpasangController::class, 'tarikData'])
+            ->middleware('permission:distribusi.create')
+            ->name('terpasang.tarik_data');
+        Route::post('penarikan', [PenarikanController::class, 'store'])
+            ->middleware('permission:distribusi.create')
+            ->name('penarikan.store');
+        Route::delete('penarikan/item/{stay}', [PenarikanController::class, 'hapusItem'])
+            ->middleware('permission:distribusi.delete')
+            ->name('penarikan.item.destroy');
         Route::get('bast', [BastController::class, 'index'])
             ->middleware('permission:bast.view')
             ->name('bast.index');

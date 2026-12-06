@@ -24,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Illuminate\Http\JsonResponse;
 
 class PerangkatTerpasangController extends Controller
 {
@@ -145,6 +146,8 @@ class PerangkatTerpasangController extends Controller
                     'bast_status' => $s->bastSerah->status()->value,
                     // Delete only while the BAST is a draft or terunggah. Kondisi can change in any status.
                     'bisa_dihapus' => $s->bastSerah->bisaDihapus(),
+                    // Pulling back needs a finished penyerahan BAST.
+                    'bisa_ditarik' => $s->bastSerah->status() === StatusBast::Selesai,
                     'bast_ada_berkas' => $s->bastSerah->file_path !== null,
                     'jumlah_item_bast' => (int) ($jumlahItem[$s->bast_serah_id] ?? 1),
                 ])->values(),
@@ -217,6 +220,76 @@ class PerangkatTerpasangController extends Controller
         ]);
 
         return back();
+    }
+
+    /**
+     * Data for the Tarik dialog (JSON): the perangkat daerah of this device, its active PICs,
+     * and every device there that can be pulled back (open stay, penyerahan BAST selesai).
+     * Loaded by the dialog itself, like the BAST edit dialog.
+     */
+    public function tarikData(DistribusiBarang $stay): JsonResponse
+    {
+        $stay->loadMissing('bastSerah');
+
+        if (! $stay->isAktif()) {
+            return response()->json(['message' => 'Perangkat ini tidak lagi terpasang.'], 422);
+        }
+
+        if ($stay->bastSerah->status() !== StatusBast::Selesai) {
+            return response()->json([
+                'message' => 'Perangkat ini belum dapat ditarik karena BAST penyerahannya belum selesai.',
+            ], 422);
+        }
+
+        $pd = PerangkatDaerah::query()->withTrashed()->find($stay->perangkat_daerah_id);
+
+        // Active PICs of this perangkat daerah (soft-deleted ones are not found).
+        $pics = Pic::query()
+            ->where('perangkat_daerah_id', $stay->perangkat_daerah_id)
+            ->with('user:id,name,nip,jabatan')
+            ->get(['id', 'perangkat_daerah_id', 'user_id', 'nip', 'jabatan'])
+            ->sortBy(fn (Pic $p) => $p->user->name)
+            ->values();
+
+        // Default: the PIC on the original BAST if still active, else the only PIC there is.
+        $picAsal = $stay->bastSerah->pic_id;
+        $picDefault = $pics->contains('id', $picAsal)
+            ? $picAsal
+            : ($pics->count() === 1 ? $pics->first()->id : null);
+
+        $perangkat = DistribusiBarang::query()
+            ->aktif()
+            ->where('perangkat_daerah_id', $stay->perangkat_daerah_id)
+            ->whereHas('bastSerah', fn ($q) => $q->whereNotNull('closed_at'))
+            ->with([
+                'barang' => fn ($q) => $q->withTrashed()->with('kondisi:id,kondisi'),
+                'bastSerah:id,nomor_bast',
+            ])
+            ->get()
+            ->sortBy(fn (DistribusiBarang $s) => $s->barang->nama)
+            ->values();
+
+        return response()->json([
+            'stay_id' => $stay->id,
+            'perangkat_daerah_id' => $stay->perangkat_daerah_id,
+            'perangkat_daerah_nama' => $pd?->nama ?? '-',
+            'pic_id' => $picDefault,
+            'pics' => $pics->map(fn (Pic $p) => [
+                'id' => $p->id,
+                'nama' => $p->user->name,
+                'nip' => $p->nip ?: $p->user->nip,
+                'jabatan' => $p->jabatan ?: $p->user->jabatan,
+            ])->values(),
+            'perangkat' => $perangkat->map(fn (DistribusiBarang $s) => [
+                'stay_id' => $s->id,
+                'nama' => $s->barang->nama,
+                'kode' => $s->barang->kode,
+                'serial' => $s->barang->serial,
+                'kondisi_id' => $s->barang->kondisi_id,
+                'kondisi_nama' => $s->barang->kondisi?->kondisi,
+                'nomor_bast' => $s->bastSerah->nomor_bast,
+            ])->values(),
+        ]);
     }
 
     public function destroy(TerpasangHapusRequest $request, DistribusiBarang $stay, BastDraftService $draft): RedirectResponse
