@@ -26,6 +26,8 @@
             nomor_bast: string;
             /** A BAST with an uploaded file loses the file when it is deleted. */
             ada_berkas?: boolean;
+            /** Where the devices go depends on the type: gudang (penyerahan) or back to the PD (penarikan). */
+            tipe?: "penyerahan" | "penarikan";
         } | null;
         /** On the detail page the BAST is gone after deleting, so the server goes to the list. */
         dariDetail?: boolean;
@@ -51,13 +53,20 @@
             class="bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 p-3 rounded-xl"
         >
             <ul class="list-disc space-y-2 pl-5 text-sm">
-                <li>Semua perangkat di BAST ini dikembalikan ke gudang.</li>
+                {#if bast?.tipe === "penarikan"}
+                    <li>
+                        Semua perangkat di BAST ini kembali terpasang di
+                        perangkat daerah.
+                    </li>
+                {:else}
+                    <li>Semua perangkat di BAST ini dikembalikan ke gudang.</li>
+                {/if}
                 <li>Nomor BAST tidak dipakai ulang.</li>
-                <li>
-                    {#if adaBerkas}
-                        Berkas diunggah akan dihapus dari server.
-                    {/if}
-                </li>
+                {#if adaBerkas}
+                    <li>
+                        Berkas yang sudah diunggah akan dihapus dari server.
+                    </li>
+                {/if}
                 <li>Tindakan ini tidak dapat dibatalkan.</li>
             </ul>
         </div>

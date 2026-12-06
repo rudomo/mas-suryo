@@ -16,6 +16,7 @@
 </script>
 
 <script lang="ts">
+    import { Link } from "@inertiajs/svelte";
     import MapPin from "@lucide/svelte/icons/map-pin";
     import Pencil from "@lucide/svelte/icons/pencil";
     import Trash2 from "@lucide/svelte/icons/trash-2";
@@ -23,7 +24,9 @@
     import BastDokumenCard from "@/components/BastDokumenCard.svelte";
     import BastEditDialog from "@/components/BastEditDialog.svelte";
     import BastHapusDialog from "@/components/BastHapusDialog.svelte";
+    import BastItemHapusDialog from "@/components/BastItemHapusDialog.svelte";
     import BastRiwayatFileCard from "@/components/BastRiwayatFileCard.svelte";
+    import BastSelesaiTombol from "@/components/BastSelesaiTombol.svelte";
     import CategoryIcon from "@/components/CategoryIcon.svelte";
     import KondisiBadge from "@/components/KondisiBadge.svelte";
     import StatusBastBadge from "@/components/StatusBastBadge.svelte";
@@ -37,8 +40,8 @@
         TableHeader,
         TableRow,
     } from "@/components/ui/table";
-    import BastSelesaiTombol from "@/components/BastSelesaiTombol.svelte";
     import { can } from "@/lib/can";
+    import { show } from "@/routes/distribusi/bast";
 
     type Pihak = {
         nama: string;
@@ -46,6 +49,15 @@
         jabatan: string | null;
     };
     type Koordinat = { teks: string; url: string };
+    type StatusKey = "draft" | "terunggah" | "selesai";
+    type Ditarik = {
+        bast_id: number;
+        nomor_bast: string;
+        tanggal: string | null;
+        status: StatusKey;
+        status_label: string;
+        kondisi_kembali: string | null;
+    };
     type Perangkat = {
         id: number;
         barang_id: number;
@@ -61,6 +73,10 @@
         lokasi_penempatan: string;
         koordinat: Koordinat | null;
         catatan: string | null;
+        /** On a penyerahan BAST: the penarikan BAST that pulled this device back. */
+        ditarik: Ditarik | null;
+        /** On a penarikan BAST: the penyerahan BAST this device came from. */
+        bast_serah: { bast_id: number; nomor_bast: string } | null;
     };
     type BukanBaik = {
         barang_id: number;
@@ -84,10 +100,11 @@
         tanggal: string | null;
         tipe: "penyerahan" | "penarikan";
         tipe_label: string;
-        status: "draft" | "terunggah" | "selesai";
+        status: StatusKey;
         status_label: string;
         bisa_diubah: boolean;
         bisa_dihapus: boolean;
+        bisa_hapus_item: boolean;
         bisa_unggah_file: boolean;
         bisa_hapus_file: boolean;
         bisa_ganti_file_selesai: boolean;
@@ -112,9 +129,15 @@
 
     let editOpen = $state(false);
     let hapusOpen = $state(false);
+    let hapusItemOpen = $state(false);
+    let hapusItemTarget = $state<Perangkat | null>(null);
 
     const tampilEdit = $derived(can("bast.update") && bast.bisa_diubah);
     const tampilHapus = $derived(can("bast.delete_draft") && bast.bisa_dihapus);
+    // Removing one device is only for a draft or terunggah penarikan.
+    const tampilHapusItem = $derived(
+        can("distribusi.delete") && bast.bisa_hapus_item,
+    );
 
     /* ---------- helpers ---------- */
     const dateFormat = new Intl.DateTimeFormat("id-ID", {
@@ -138,6 +161,42 @@
             <MapPin class="size-3.5 shrink-0" />
             {k.teks}
         </a>
+    {/if}
+{/snippet}
+
+<!-- A device pulled back by a penarikan BAST: badge, link to that BAST and its status. -->
+{#snippet ditarikInfo(d: Ditarik)}
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span
+            class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-amber-700 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300"
+        >
+            Ditarik
+        </span>
+        <StatusBastBadge status={d.status} label={d.status_label} />
+    </div>
+    <Link
+        href={show(d.bast_id).url}
+        class="font-mono text-xs text-primary hover:underline [overflow-wrap:anywhere]"
+    >
+        {d.nomor_bast}
+    </Link>
+    <span class="text-[11px] text-muted-foreground">
+        {formatTanggal(d.tanggal)}
+    </span>
+{/snippet}
+
+<!-- On a penarikan BAST: the penyerahan BAST this device came from. -->
+{#snippet asalInfo(a: { bast_id: number; nomor_bast: string } | null)}
+    {#if a}
+        <span class="text-[11px] text-muted-foreground">
+            Dari BAST
+            <Link
+                href={show(a.bast_id).url}
+                class="font-mono text-primary hover:underline [overflow-wrap:anywhere]"
+            >
+                {a.nomor_bast}
+            </Link>
+        </span>
     {/if}
 {/snippet}
 
@@ -179,32 +238,30 @@
                     {bast.nomor_bast}
                 </h1>
             </div>
-            {#if tampilEdit || tampilHapus}
-                <div class="flex shrink-0 flex-wrap items-center gap-2">
-                    <BastSelesaiTombol {bast} />
-                    {#if tampilEdit}
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onclick={() => (editOpen = true)}
-                        >
-                            <Pencil />
-                            Edit
-                        </Button>
-                    {/if}
-                    {#if tampilHapus}
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="text-destructive hover:text-destructive"
-                            onclick={() => (hapusOpen = true)}
-                        >
-                            <Trash2 />
-                            Hapus
-                        </Button>
-                    {/if}
-                </div>
-            {/if}
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <BastSelesaiTombol {bast} />
+                {#if tampilEdit}
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onclick={() => (editOpen = true)}
+                    >
+                        <Pencil />
+                        Edit
+                    </Button>
+                {/if}
+                {#if tampilHapus}
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="text-destructive hover:text-destructive"
+                        onclick={() => (hapusOpen = true)}
+                    >
+                        <Trash2 />
+                        Hapus
+                    </Button>
+                {/if}
+            </div>
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-2">
             <TipeBastBadge tipe={bast.tipe} label={bast.tipe_label} />
@@ -282,6 +339,11 @@
                         <TableHead>Kondisi</TableHead>
                         <TableHead>Lokasi Instalasi</TableHead>
                         <TableHead>Catatan</TableHead>
+                        {#if tampilHapusItem}
+                            <TableHead class="w-16 text-right">
+                                <span class="sr-only">Aksi</span>
+                            </TableHead>
+                        {/if}
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -302,6 +364,7 @@
                                         >
                                             {row.kategori_nama ?? "-"}
                                         </div>
+                                        {@render asalInfo(row.bast_serah)}
                                     </div>
                                 </div>
                             </TableCell>
@@ -334,6 +397,13 @@
                                             />
                                         </div>
                                     {/if}
+                                    {#if row.ditarik}
+                                        <div
+                                            class="mt-1 flex flex-col items-start gap-1"
+                                        >
+                                            {@render ditarikInfo(row.ditarik)}
+                                        </div>
+                                    {/if}
                                 </div>
                             </TableCell>
                             <TableCell>
@@ -347,11 +417,29 @@
                             <TableCell class="text-sm whitespace-pre-line">
                                 {row.catatan || "-"}
                             </TableCell>
+                            {#if tampilHapusItem}
+                                <TableCell class="text-right">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        class="text-destructive hover:text-destructive"
+                                        aria-label="Hapus {row.nama} dari BAST"
+                                        title="Hapus dari BAST"
+                                        onclick={() => {
+                                            hapusItemTarget = row;
+                                            hapusItemOpen = true;
+                                        }}
+                                    >
+                                        <Trash2 />
+                                    </Button>
+                                </TableCell>
+                            {/if}
                         </TableRow>
                     {:else}
                         <TableRow>
                             <TableCell
-                                colspan={5}
+                                colspan={tampilHapusItem ? 6 : 5}
                                 class="py-10 text-center text-muted-foreground"
                             >
                                 Tidak ada perangkat pada BAST ini.
@@ -370,6 +458,7 @@
                     <p class="text-xs text-muted-foreground">
                         {row.kategori_nama ?? "-"}
                     </p>
+                    {@render asalInfo(row.bast_serah)}
                     <div class="mt-2 flex flex-wrap items-center gap-2">
                         {#if row.kondisi_serah}
                             <KondisiBadge nama={row.kondisi_serah} />
@@ -381,6 +470,11 @@
                             <KondisiBadge nama={row.kondisi_kembali} />
                         {/if}
                     </div>
+                    {#if row.ditarik}
+                        <div class="mt-2 flex flex-col items-start gap-1">
+                            {@render ditarikInfo(row.ditarik)}
+                        </div>
+                    {/if}
                     <dl class="mt-3 grid gap-2 text-xs">
                         <div class="flex flex-col gap-0.5">
                             <dt class="text-muted-foreground">Serial Number</dt>
@@ -410,6 +504,20 @@
                             </div>
                         {/if}
                     </dl>
+                    {#if tampilHapusItem}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="mt-3 text-destructive hover:text-destructive"
+                            onclick={() => {
+                                hapusItemTarget = row;
+                                hapusItemOpen = true;
+                            }}
+                        >
+                            <Trash2 />
+                            Hapus dari BAST
+                        </Button>
+                    {/if}
                 </div>
             {:else}
                 <p class="py-6 text-center text-sm text-muted-foreground">
@@ -428,8 +536,26 @@
                 id: bast.id,
                 nomor_bast: bast.nomor_bast,
                 ada_berkas: bast.file !== null,
+                tipe: bast.tipe,
             }}
             dariDetail
+        />
+    {/if}
+    {#if tampilHapusItem}
+        <BastItemHapusDialog
+            bind:open={hapusItemOpen}
+            item={hapusItemTarget
+                ? {
+                      id: hapusItemTarget.id,
+                      nama: hapusItemTarget.nama,
+                      kode: hapusItemTarget.kode,
+                  }
+                : null}
+            bast={{
+                nomor_bast: bast.nomor_bast,
+                jumlah: bast.perangkat.length,
+                ada_berkas: bast.file !== null,
+            }}
         />
     {/if}
 </div>

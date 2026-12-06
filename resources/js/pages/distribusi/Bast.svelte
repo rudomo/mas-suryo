@@ -89,6 +89,7 @@
         id: number;
         nomor_bast: string;
         ada_berkas: boolean;
+        tipe: "penyerahan" | "penarikan";
     } | null>(null);
 
     /* ---------- upload berkas (hanya unggahan pertama; selebihnya di halaman detail) ---------- */
@@ -341,6 +342,7 @@
                             id: row.id,
                             nomor_bast: row.nomor_bast,
                             ada_berkas: row.ada_berkas,
+                            tipe: row.tipe,
                         };
                         hapusOpen = true;
                     }}
@@ -547,6 +549,9 @@
                         {@render sortLabel("Jenis", "tipe")}
                     </TableHead>
                     <TableHead class="w-[14%] px-3 whitespace-normal">
+                        {@render sortLabel("Status", "status")}
+                    </TableHead>
+                    <TableHead class="w-[14%] px-3 whitespace-normal">
                         {@render sortLabel("PD", "pd")}
                     </TableHead>
                     <TableHead class="w-[21%] px-3 whitespace-normal">
@@ -554,9 +559,6 @@
                     </TableHead>
                     <TableHead class="w-[12%] px-3 whitespace-normal">
                         Perangkat
-                    </TableHead>
-                    <TableHead class="w-[14%] px-3 whitespace-normal">
-                        {@render sortLabel("Status", "status")}
                     </TableHead>
                     <TableHead class="w-16 px-3 text-right">
                         <span class="sr-only">Aksi</span>
@@ -584,6 +586,13 @@
                             />
                         </TableCell>
                         <TableCell class="px-3 whitespace-normal">
+                            <StatusBastBadge
+                                status={row.status}
+                                label={row.status_label}
+                                class="whitespace-normal"
+                            />
+                        </TableCell>
+                        <TableCell class="px-3 whitespace-normal">
                             <div
                                 class="truncate leading-snug font-medium"
                                 title={row.perangkat_daerah_nama}
@@ -606,13 +615,6 @@
                             <div class="text-xs font-semibold">
                                 {row.jumlah_barang} perangkat
                             </div>
-                        </TableCell>
-                        <TableCell class="px-3 whitespace-normal">
-                            <StatusBastBadge
-                                status={row.status}
-                                label={row.status_label}
-                                class="whitespace-normal"
-                            />
                         </TableCell>
                         <TableCell class="px-3 text-right">
                             {@render rowActions(row)}
