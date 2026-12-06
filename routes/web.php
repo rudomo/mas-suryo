@@ -127,6 +127,9 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::patch('perangkat-terpasang/{stay}', [PerangkatTerpasangController::class, 'update'])
             ->middleware('permission:distribusi.update')
             ->name('terpasang.update');
+        Route::patch('perangkat-terpasang/{stay}/kondisi', [PerangkatTerpasangController::class, 'kondisi'])
+            ->middleware('permission:distribusi.update')
+            ->name('terpasang.kondisi');
         Route::delete('perangkat-terpasang/{stay}', [PerangkatTerpasangController::class, 'destroy'])
             ->middleware('permission:distribusi.delete')
             ->name('terpasang.destroy');

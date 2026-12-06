@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Distribusi;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class TerpasangUpdateRequest extends FormRequest
 {
@@ -13,16 +12,13 @@ class TerpasangUpdateRequest extends FormRequest
     }
 
     /**
-     * Format checks only; the state rules (still installed, kondisi only before the BAST is
-     * closed, no Hilang) are enforced by DistribusiBarangService.
+     * Format checks only; the state rule (still installed) is enforced by DistribusiBarangService.
      *
      * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
         return [
-            // Not sent when the BAST is closed (the field is disabled then).
-            'kondisi_id' => ['nullable', 'integer', Rule::exists('kondisis', 'id')],
             'lokasi_penempatan' => ['required', 'string', 'max:200'],
             'long_lat' => [
                 'nullable',
@@ -61,7 +57,6 @@ class TerpasangUpdateRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'kondisi_id' => 'kondisi',
             'lokasi_penempatan' => 'lokasi instalasi',
             'long_lat' => 'koordinat',
             'catatan' => 'catatan perubahan',

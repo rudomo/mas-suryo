@@ -18,15 +18,15 @@ class DistribusiBarangService
     public function __construct(private readonly BastFileService $berkas)
     {
     }
+
     /**
-     * Mengubah perangkat terpasang: lokasi instalasi, koordinat, kondisi, dan catatan.
+     * Mengubah perangkat terpasang: lokasi instalasi, koordinat, dan catatan. Kondisi tidak
+     * diubah di sini; pakai ubahKondisi().
      *
      * Catatan baru wajib setiap kali dan menggantikan yang lama; yang lama tersimpan di log.
-     * Kondisi hanya boleh diubah selama BAST belum ditutup. Perubahan kondisi dicatat di
-     * riwayat_kondisis tanpa tautan ke baris distribusi, supaya perangkat tetap bisa dihapus
-     * dari BAST draft sesudahnya. Hilang tidak bisa dipilih di sini.
+     * Boleh di semua status BAST, termasuk selesai (baris BAST tidak disentuh).
      *
-     * @param  array<string, mixed>  $data  lokasi_penempatan, long_lat ("lng,lat"), catatan, kondisi_id
+     * @param  array<string, mixed>  $data  lokasi_penempatan, long_lat ("lng,lat"), catatan
      *
      * @throws DistribusiException
      */
@@ -41,7 +41,7 @@ class DistribusiBarangService
                 throw new DistribusiException('Perangkat ini tidak lagi terpasang.');
             }
 
-            $barang = Barang::withTrashed()->lockForUpdate()->findOrFail($stay->barang_id);
+            $barang = Barang::withTrashed()->findOrFail($stay->barang_id);
 
             $catatan = $this->bersihkan($data['catatan'] ?? null);
 
@@ -68,35 +68,6 @@ class DistribusiBarangService
 
             $stay->update($nilai);
 
-            if (isset($data['kondisi_id']) && (int) $data['kondisi_id'] !== (int) $barang->kondisi_id) {
-                if ($bast->status() === StatusBast::Selesai) {
-                    throw new DistribusiException('Kondisi tidak dapat diubah karena BAST sudah selesai.');
-                }
-
-                $baru = Kondisi::query()->find($data['kondisi_id']);
-
-                if (! $baru || $baru->kondisi === Kondisi::HILANG) {
-                    throw new DistribusiException('Kondisi tidak valid.');
-                }
-
-                $lama = $barang->kondisi_id;
-                $barang->update(['kondisi_id' => $baru->id]);
-
-                RiwayatKondisi::create([
-                    'barang_id' => $barang->id,
-                    'perangkat_daerah_id' => $stay->perangkat_daerah_id,
-                    'user_id' => $oleh->id,
-                    'kondisi_sebelum_id' => $lama,
-                    'kondisi_sesudah_id' => $baru->id,
-                    'tanggal_perubahan' => now(),
-                    'distribusi_barang_id' => null,
-                    'catatan' => $catatan,
-                ]);
-                // Kondisi menentukan boleh tidaknya BAST diselesaikan, jadi berkas yang sudah
-                // diunggah tidak lagi dianggap cocok dan dihapus.
-                $this->berkas->hapusBerkasDraft($bast);
-            }
-
             PerubahanPerangkat::create([
                 'jenis' => PerubahanPerangkat::UBAH,
                 'barang_id' => $barang->id,
@@ -109,6 +80,71 @@ class DistribusiBarangService
                 'sesudah' => $this->salinan($stay),
                 'catatan' => $catatan,
             ]);
+
+            return $stay;
+        });
+    }
+
+    /**
+     * Mengubah kondisi perangkat terpasang. Boleh kapan saja selama perangkat masih terpasang,
+     * di semua status BAST: perangkat bisa rusak jauh setelah serah terima, dan kondisi saat
+     * serah terima tetap tercatat di baris distribusi (kondisi_serah_id), tidak berubah.
+     *
+     * Setiap perubahan ditulis ke riwayat_kondisis (siapa, kapan, sebelum, sesudah, catatan)
+     * tanpa tautan ke baris distribusi, supaya perangkat tetap bisa dihapus dari BAST draft
+     * sesudahnya. Log inilah satu-satunya jejak kondisi; tidak diulang di perubahan_perangkats.
+     * Hilang tidak bisa dipilih di sini (alur perangkat hilang menyusul).
+     *
+     * Pada BAST draft atau terunggah, berkas yang sudah diunggah dihapus (kondisi menentukan
+     * boleh tidaknya BAST diselesaikan, jadi berkasnya tidak lagi dianggap cocok).
+     *
+     * @throws DistribusiException
+     */
+    public function ubahKondisi(DistribusiBarang $stay, User $oleh, int $kondisiId, ?string $catatan): DistribusiBarang
+    {
+        return DB::transaction(function () use ($stay, $oleh, $kondisiId, $catatan): DistribusiBarang {
+            $bast = Bast::query()->lockForUpdate()->findOrFail($stay->bast_serah_id);
+            $stay = DistribusiBarang::query()->lockForUpdate()->find($stay->id);
+
+            if (! $stay || ! $stay->isAktif()) {
+                throw new DistribusiException('Perangkat ini tidak lagi terpasang.');
+            }
+
+            $barang = Barang::withTrashed()->lockForUpdate()->findOrFail($stay->barang_id);
+
+            $catatan = $this->bersihkan($catatan);
+
+            if ($catatan === null) {
+                throw new DistribusiException('Catatan perubahan kondisi wajib diisi.');
+            }
+
+            $baru = Kondisi::query()->find($kondisiId);
+
+            if (! $baru || $baru->kondisi === Kondisi::HILANG) {
+                throw new DistribusiException('Kondisi tidak valid.');
+            }
+
+            if ((int) $baru->id === (int) $barang->kondisi_id) {
+                throw new DistribusiException('Kondisi perangkat sudah '.$baru->kondisi.'. Pilih kondisi yang berbeda.');
+            }
+
+            $lama = $barang->kondisi_id;
+            $barang->update(['kondisi_id' => $baru->id]);
+
+            RiwayatKondisi::create([
+                'barang_id' => $barang->id,
+                'perangkat_daerah_id' => $stay->perangkat_daerah_id,
+                'user_id' => $oleh->id,
+                'kondisi_sebelum_id' => $lama,
+                'kondisi_sesudah_id' => $baru->id,
+                'tanggal_perubahan' => now(),
+                'distribusi_barang_id' => null,
+                'catatan' => $catatan,
+            ]);
+
+            if ($bast->status() !== StatusBast::Selesai) {
+                $this->berkas->hapusBerkasDraft($bast);
+            }
 
             return $stay;
         });

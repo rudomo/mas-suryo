@@ -2,7 +2,12 @@
 
 namespace App\Http\Controllers\Distribusi;
 
+use App\Enums\StatusBast;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Distribusi\PasangRequest;
+use App\Http\Requests\Distribusi\TerpasangHapusRequest;
+use App\Http\Requests\Distribusi\TerpasangKondisiRequest;
+use App\Http\Requests\Distribusi\TerpasangUpdateRequest;
 use App\Models\Barang;
 use App\Models\Bast;
 use App\Models\DistribusiBarang;
@@ -10,19 +15,15 @@ use App\Models\KategoriBarang;
 use App\Models\Kondisi;
 use App\Models\PerangkatDaerah;
 use App\Models\Pic;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Inertia\Response;
-use App\Http\Requests\Distribusi\PasangRequest;
-use App\Services\Distribusi\DistribusiException;
-use App\Services\Distribusi\PenyerahanService;
-use App\Enums\StatusBast;
-use App\Http\Requests\Distribusi\TerpasangHapusRequest;
-use App\Http\Requests\Distribusi\TerpasangUpdateRequest;
 use App\Services\Distribusi\BastDraftService;
 use App\Services\Distribusi\DistribusiBarangService;
+use App\Services\Distribusi\DistribusiException;
+use App\Services\Distribusi\PenyerahanService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class PerangkatTerpasangController extends Controller
 {
@@ -119,7 +120,7 @@ class PerangkatTerpasangController extends Controller
             ->pluck('jumlah', 'bast_serah_id');
 
         return Inertia::render('distribusi/PerangkatTerpasang', [
-                        'stays' => [
+            'stays' => [
                 'data' => $paginator->getCollection()->map(fn (DistribusiBarang $s) => [
                     'id' => $s->id,
                     'barang_id' => $s->barang_id,
@@ -142,8 +143,7 @@ class PerangkatTerpasangController extends Controller
                     'bast_id' => $s->bast_serah_id,
                     'nomor_bast' => $s->bastSerah->nomor_bast,
                     'bast_status' => $s->bastSerah->status()->value,
-                    // Kondisi can change until the BAST is closed; delete only while it is a draft.
-                    'bisa_ubah_kondisi' => $s->bastSerah->status() !== StatusBast::Selesai,
+                    // Delete only while the BAST is a draft or terunggah. Kondisi can change in any status.
                     'bisa_dihapus' => $s->bastSerah->bisaDihapus(),
                     'bast_ada_berkas' => $s->bastSerah->file_path !== null,
                     'jumlah_item_bast' => (int) ($jumlahItem[$s->bast_serah_id] ?? 1),
@@ -189,6 +189,32 @@ class PerangkatTerpasangController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Perangkat diperbarui.']);
+
+        return back();
+    }
+
+    public function kondisi(TerpasangKondisiRequest $request, DistribusiBarang $stay, DistribusiBarangService $service): RedirectResponse
+    {
+        $bast = $stay->bastSerah;
+        // On a draft or terunggah BAST the service removes the uploaded file.
+        $berkasDihapus = $bast->file_path !== null && $bast->status() !== StatusBast::Selesai;
+
+        try {
+            $service->ubahKondisi(
+                $stay,
+                $request->user(),
+                (int) $request->input('kondisi_id'),
+                (string) $request->input('catatan'),
+            );
+        } catch (DistribusiException $e) {
+            throw ValidationException::withMessages(['terpasang' => $e->getMessage()]);
+        }
+
+        Inertia::flash('toast', [
+            'type' => $berkasDihapus ? 'info' : 'success',
+            'message' => 'Kondisi perangkat diubah.'
+                .($berkasDihapus ? ' Berkas BAST yang sudah diunggah dihapus; unggah ulang setelah kondisinya sesuai.' : ''),
+        ]);
 
         return back();
     }
