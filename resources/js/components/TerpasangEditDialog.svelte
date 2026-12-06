@@ -5,7 +5,6 @@
     import { toast } from "svelte-sonner";
     import PerangkatTerpasangController from "@/actions/App/Http/Controllers/Distribusi/PerangkatTerpasangController";
     import InputError from "@/components/InputError.svelte";
-    import SearchableSelect from "@/components/SearchableSelect.svelte";
     import { Alert, AlertDescription } from "@/components/ui/alert";
     import { Button } from "@/components/ui/button";
     import {
@@ -24,28 +23,20 @@
         id: number;
         nama: string;
         kode: string;
-        kondisi_id: number;
-        kondisi_nama: string;
         lokasi_penempatan: string;
         koordinat: string | null;
         catatan: string | null;
         nomor_bast: string;
-        bisa_ubah_kondisi: boolean;
-        bast_ada_berkas: boolean;
     };
-    type KondisiOption = { id: number; kondisi: string };
 
     let {
         open = $bindable(false),
         stay,
-        kondisiOptions,
     }: {
         open?: boolean;
         stay: Item | null;
-        kondisiOptions: KondisiOption[];
     } = $props();
 
-    let kondisi = $state("");
     let koordinat = $state("");
     let locating = $state(false);
 
@@ -55,54 +46,11 @@
             const s = stay;
 
             untrack(() => {
-                kondisi = String(s.kondisi_id);
                 koordinat = s.koordinat ?? "";
                 locating = false;
             });
         }
     });
-
-    const baikId = $derived(
-        kondisiOptions.find((k) => k.kondisi === "Baik")?.id ?? null,
-    );
-
-    // Hilang is handled by the missing-device flow (a later stage), so it is not offered here.
-    const kondisiOpts = $derived.by(() => {
-        const opts = kondisiOptions
-            .filter((k) => k.kondisi !== "Hilang")
-            .map((k) => ({
-                value: String(k.id),
-                label: k.kondisi,
-                hint: null as string | null,
-            }));
-
-        if (stay && !opts.some((o) => o.value === String(stay.kondisi_id))) {
-            opts.unshift({
-                value: String(stay.kondisi_id),
-                label: stay.kondisi_nama,
-                hint: null,
-            });
-        }
-
-        return opts;
-    });
-
-    const bukanBaik = $derived(
-        stay !== null &&
-            stay.bisa_ubah_kondisi &&
-            baikId !== null &&
-            kondisi !== "" &&
-            kondisi !== String(baikId),
-    );
-
-    // Changing the kondisi removes the file already uploaded on the BAST.
-    const berkasDihapus = $derived(
-        stay !== null &&
-            stay.bast_ada_berkas &&
-            stay.bisa_ubah_kondisi &&
-            kondisi !== "" &&
-            kondisi !== String(stay.kondisi_id),
-    );
 
     /** Fills the field as "latitude, longitude"; the server stores it as "longitude,latitude". */
     function ambilLokasi() {
@@ -187,45 +135,9 @@
                             </Alert>
                         {/if}
 
-                        <!-- Kondisi -->
-                        <div class="grid content-start gap-2">
-                            <Label for="terpasang-edit-kondisi">Kondisi</Label>
-                            {#if stay.bisa_ubah_kondisi}
-                                <SearchableSelect
-                                    id="terpasang-edit-kondisi"
-                                    name="kondisi_id"
-                                    bind:value={kondisi}
-                                    options={kondisiOpts}
-                                    placeholder="Pilih kondisi…"
-                                    required
-                                />
-                                {#if bukanBaik}
-                                    <p class="text-xs text-muted-foreground">
-                                        BAST tidak dapat diselesaikan selama ada
-                                        perangkat yang tidak berkondisi Baik.
-                                        Perubahan ini juga tercatat di riwayat
-                                        kondisi perangkat.
-                                    </p>
-                                {/if}
-                                {#if berkasDihapus}
-                                    <p class="text-xs text-destructive">
-                                        BAST ini sudah memiliki berkas bertanda
-                                        tangan. Mengubah kondisi menghapus
-                                        berkas tersebut dan harus diunggah
-                                        ulang.
-                                    </p>
-                                {/if}
-                            {:else}
-                                <p class="text-sm font-medium">
-                                    {stay.kondisi_nama}
-                                </p>
-                                <p class="text-xs text-muted-foreground">
-                                    Kondisi tidak dapat diubah karena BAST sudah
-                                    selesai.
-                                </p>
-                            {/if}
-                            <InputError message={errors.kondisi_id} />
-                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Kondisi perangkat diubah lewat menu Ubah Kondisi.
+                        </p>
 
                         <!-- Lokasi dan koordinat -->
                         <div class="grid gap-4 sm:grid-cols-2">

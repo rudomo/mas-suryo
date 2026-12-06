@@ -275,7 +275,7 @@
                             </Alert>
                         {/if}
 
-                        {#if data.ada_berkas}
+                        {#if data?.ada_berkas}
                             <Alert>
                                 <AlertDescription>
                                     BAST ini sudah memiliki berkas bertanda

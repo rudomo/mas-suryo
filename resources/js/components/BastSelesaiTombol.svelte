@@ -117,12 +117,15 @@
                 <ul class="list-disc space-y-2 pl-5 text-sm">
                     <li>
                         <span class="font-semibold">Terkunci:</span>
-                        Data utama BAST dan kondisi perangkat tidak dapat diubah
-                        lagi, serta BAST tidak dapat dihapus.
+                        Data utama BAST tidak dapat diubah lagi, serta BAST tidak
+                        dapat dihapus. Kondisi perangkat saat serah terima tetap
+                        tercatat di BAST.
                     </li>
                     <li>
                         <span class="font-semibold">Dapat Diperbarui:</span>
                         Lokasi, koordinat, dan catatan perangkat tetap dapat diedit.
+                        Kondisi perangkat dapat diubah lewat menu Ubah Kondisi dan
+                        tercatat di riwayat kondisi.
                     </li>
                     <li>
                         <span class="font-semibold">
