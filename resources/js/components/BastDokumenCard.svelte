@@ -1,6 +1,6 @@
 <script lang="ts">
     import Eye from "@lucide/svelte/icons/eye";
-    import Plus from "@lucide/svelte/icons/plus";
+    import Upload from "@lucide/svelte/icons/upload";
     import RefreshCw from "@lucide/svelte/icons/refresh-cw";
     import Trash2 from "@lucide/svelte/icons/trash-2";
     import BastBerkasHapusDialog from "@/components/BastBerkasHapusDialog.svelte";
@@ -114,7 +114,7 @@
                             <RefreshCw />
                             Ganti Berkas
                         {:else}
-                            <Plus />
+                            <Upload />
                             Unggah Berkas
                         {/if}
                     </Button>

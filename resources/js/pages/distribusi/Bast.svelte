@@ -47,7 +47,10 @@
         TableRow,
     } from "@/components/ui/table";
     import Pencil from "@lucide/svelte/icons/pencil";
+    import Upload from "@lucide/svelte/icons/upload";
+    import RefreshCw from "@lucide/svelte/icons/refresh-cw";
     import Trash2 from "@lucide/svelte/icons/trash-2";
+    import BastBerkasUploadDialog from "@/components/BastBerkasUploadDialog.svelte";
     import BastEditDialog from "@/components/BastEditDialog.svelte";
     import BastHapusDialog from "@/components/BastHapusDialog.svelte";
     import Package from "@lucide/svelte/icons/package";
@@ -77,10 +80,19 @@
     /* ---------- edit / hapus draft ---------- */
     const canUpdate = $derived(can("bast.update"));
     const canDelete = $derived(can("bast.delete_draft"));
+    const canReupload = $derived(can("bast.reupload"));
     let editOpen = $state(false);
     let editId = $state<number | null>(null);
     let hapusOpen = $state(false);
     let hapusTarget = $state<{ id: number; nomor_bast: string } | null>(null);
+
+    /* ---------- upload berkas (hanya unggahan pertama; selebihnya di halaman detail) ---------- */
+    let uploadOpen = $state(false);
+    let uploadTarget = $state<{ id: number; nomor_bast: string } | null>(null);
+
+    function tampilUnggah(row: BastRow): boolean {
+        return row.status === "draft" ? canUpdate : canUpdate || canReupload;
+    }
 
     let {
         basts,
@@ -274,6 +286,31 @@
                 >
                     <Package />
                     Lihat Barang
+                </DropdownMenuItem>
+            {/if}
+            {#if tampilUnggah(row)}
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    onSelect={() => {
+                        // Only the first upload happens here; replacing a file is done on the detail page.
+                        if (row.status === "draft") {
+                            uploadTarget = {
+                                id: row.id,
+                                nomor_bast: row.nomor_bast,
+                            };
+                            uploadOpen = true;
+                        } else {
+                            router.visit(show(row.id).url);
+                        }
+                    }}
+                >
+                    {#if row.status === "draft"}
+                        <Upload />
+                        Upload Berkas
+                    {:else}
+                        <RefreshCw />
+                        Ganti Berkas
+                    {/if}
                 </DropdownMenuItem>
             {/if}
             {#if canUpdate}
@@ -715,4 +752,15 @@
     <DataPagination total={basts.total} bind:page bind:perPage />
     <BastEditDialog bind:open={editOpen} bastId={editId} />
     <BastHapusDialog bind:open={hapusOpen} bast={hapusTarget} />
+    {#if uploadTarget}
+        <BastBerkasUploadDialog
+            bind:open={uploadOpen}
+            bast={{
+                ...uploadTarget,
+                status: "draft",
+                bukan_baik: [],
+                file: null,
+            }}
+        />
+    {/if}
 </div>

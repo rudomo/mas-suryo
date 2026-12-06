@@ -36,6 +36,7 @@
         TableHeader,
         TableRow,
     } from "@/components/ui/table";
+    import BastSelesaiTombol from "@/components/BastSelesaiTombol.svelte";
     import { can } from "@/lib/can";
 
     type Pihak = {
@@ -178,7 +179,8 @@
                 </h1>
             </div>
             {#if tampilEdit || tampilHapus}
-                <div class="flex shrink-0 items-center gap-2">
+                <div class="flex shrink-0 flex-wrap items-center gap-2">
+                    <BastSelesaiTombol {bast} />
                     {#if tampilEdit}
                         <Button
                             type="button"
@@ -213,6 +215,8 @@
     </div>
 
     <div class="grid gap-4 md:grid-cols-2">
+        <!-- Dokumen -->
+        <BastDokumenCard {bast} />
         <!-- Informasi -->
         <div class="rounded-2xl border bg-card p-4 shadow-xs">
             <h2
@@ -239,9 +243,6 @@
                 </div>
             </dl>
         </div>
-
-        <!-- Dokumen -->
-        <BastDokumenCard {bast} />
     </div>
 
     <!-- Pihak -->

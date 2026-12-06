@@ -16,7 +16,7 @@
     import { Spinner } from "@/components/ui/spinner";
     import { Textarea } from "@/components/ui/textarea";
     import { can } from "@/lib/can";
-    import { formatUkuran } from "@/lib/ukuran";
+    import { formatUkuran, getExtension } from "@/lib/ukuran";
     import { index as terpasangIndex } from "@/routes/distribusi/terpasang";
 
     type BukanBaik = {
@@ -167,7 +167,6 @@
                 <span class="font-mono font-medium break-all">
                     {bast.nomor_bast}
                 </span>
-                · PDF, JPG, atau PNG, maksimal 5 MB.
             </DialogDescription>
         </DialogHeader>
 
@@ -205,24 +204,6 @@
                     </Alert>
                 {/if}
 
-                {#if errors.bast_blokir}
-                    <Alert variant="destructive">
-                        <AlertDescription
-                            class="text-destructive whitespace-pre-line"
-                        >
-                            {errors.bast_blokir}
-                        </AlertDescription>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="mt-3"
-                            onclick={lihatPerangkat}
-                        >
-                            Lihat Perangkat
-                        </Button>
-                    </Alert>
-                {/if}
-
                 <div class="grid gap-2">
                     <Label for="bast-berkas">Berkas bertanda tangan</Label>
                     <input
@@ -232,11 +213,18 @@
                         class="h-auto w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm shadow-xs outline-none file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-medium focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                         onchange={pilihBerkas}
                     />
+
                     {#if file}
                         <p class="text-xs text-muted-foreground">
+                            File {getExtension(file.name)} •
                             {formatUkuran(file.size)}
                         </p>
+                    {:else}
+                        <p class="text-xs text-muted-foreground">
+                            File PDF, JPG, atau PNG, maksimal 5 MB
+                        </p>
                     {/if}
+
                     {#if galatLokal}
                         <p class="text-sm text-destructive">{galatLokal}</p>
                     {/if}
@@ -258,27 +246,42 @@
                         <InputError message={errors.alasan} />
                     </div>
                 {/if}
-
-                {#if bisaSelesaikan && diblokir}
-                    <Alert>
-                        <AlertDescription>
-                            Berkas tetap bisa diunggah, tetapi BAST belum dapat
-                            diselesaikan sampai semua perangkat berkondisi Baik.
-                            Perangkat yang belum Baik:
-                            {@render daftarBukanBaik()}
-                        </AlertDescription>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="mt-3"
-                            onclick={lihatPerangkat}
-                        >
-                            Lihat Perangkat
-                        </Button>
-                    </Alert>
-                {/if}
             </div>
-
+            {#if errors.bast_blokir}
+                <Alert variant="destructive">
+                    <AlertDescription
+                        class="text-destructive whitespace-pre-line"
+                    >
+                        {errors.bast_blokir}
+                    </AlertDescription>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="col-start-2 mt-3 justify-self-end"
+                        onclick={lihatPerangkat}
+                    >
+                        Lihat Perangkat
+                    </Button>
+                </Alert>
+            {/if}
+            {#if bisaSelesaikan && diblokir}
+                <Alert>
+                    <AlertDescription>
+                        Berkas tetap bisa diunggah, tetapi BAST belum dapat
+                        diselesaikan sampai semua perangkat berkondisi Baik.
+                        Perangkat yang belum Baik:
+                        {@render daftarBukanBaik()}
+                    </AlertDescription>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="col-start-2 mt-3 justify-self-end"
+                        onclick={lihatPerangkat}
+                    >
+                        Lihat Perangkat
+                    </Button>
+                </Alert>
+            {/if}
             <DialogFooter class="shrink-0">
                 <Button
                     type="button"
