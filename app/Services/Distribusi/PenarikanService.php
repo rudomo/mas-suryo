@@ -2,7 +2,7 @@
 
 namespace App\Services\Distribusi;
 
-use App\Enums\StatusBast;
+// use App\Enums\StatusBast;
 use App\Enums\TipeBast;
 use App\Models\Barang;
 use App\Models\Bast;
@@ -122,7 +122,7 @@ class PenarikanService
                     $masalah[] = "{$nama} tidak lagi terpasang.";
                 } elseif ((int) $stay->perangkat_daerah_id !== (int) $pd->id) {
                     $masalah[] = "{$nama} tidak terpasang di {$pd->nama}.";
-                } elseif ($bastSerah->status() !== StatusBast::Selesai) {
+                } elseif (! $bastSerah->sudahSelesai()) {
                     $masalah[] = "{$nama}: BAST penyerahan {$bastSerah->nomor_bast} belum selesai.";
                 } elseif (! $kondisi || $kondisi->kondisi === Kondisi::HILANG) {
                     $masalah[] = "Kondisi kembali {$nama} tidak valid.";

@@ -26,7 +26,7 @@
         kondisi_id: number;
         kondisi_nama: string;
         nomor_bast: string;
-        bast_status: "draft" | "terunggah" | "selesai";
+        status: "draft" | "terunggah" | "selesai" | "kadaluarsa";
         bast_ada_berkas: boolean;
     };
     type KondisiOption = { id: number; kondisi: string };
@@ -72,7 +72,7 @@
     );
 
     const belumSelesai = $derived(
-        stay !== null && stay.bast_status !== "selesai",
+        stay !== null && stay.status !== "selesai",
     );
     // On a draft or terunggah BAST a kondisi change removes the uploaded file.
     const berkasDihapus = $derived(belumSelesai && stay?.bast_ada_berkas);

@@ -64,7 +64,7 @@
         tanggal: string | null;
         tipe: "penyerahan" | "penarikan";
         tipe_label: string;
-        status: "draft" | "terunggah" | "selesai";
+        status: "draft" | "terunggah" | "selesai" | "kadaluarsa";
         status_label: string;
         bisa_diubah: boolean;
         bisa_dihapus: boolean;

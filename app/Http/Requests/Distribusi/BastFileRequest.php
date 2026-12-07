@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Distribusi;
 
-use App\Enums\StatusBast;
+// use App\Enums\StatusBast;
 use App\Models\Bast;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -21,9 +21,9 @@ class BastFileRequest extends FormRequest
             return false;
         }
 
-        $boleh = $this->bast()->status() === StatusBast::Selesai
-            ? $user->can('bast.reupload')
-            : $user->can('bast.update');
+        $boleh = $this->bast()->sudahSelesai()
+           ? $user->can('bast.reupload')
+           : $user->can('bast.update');
 
         return $boleh && (! $this->boolean('selesai') || $user->can('bast.close'));
     }
@@ -41,7 +41,7 @@ class BastFileRequest extends FormRequest
             'selesai' => ['nullable', 'boolean'],
             // Wajib saat mengganti berkas BAST yang sudah selesai.
             'alasan' => [
-                Rule::requiredIf(fn (): bool => $this->bast()->status() === StatusBast::Selesai),
+            Rule::requiredIf(fn (): bool => $this->bast()->sudahSelesai()),
                 'nullable', 'string', 'max:1000',
             ],
         ];

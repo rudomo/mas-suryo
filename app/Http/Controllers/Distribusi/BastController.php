@@ -48,10 +48,10 @@ class BastController extends Controller
 
         $query = Bast::query()
             ->with([
-                'distribusiSerah',
-                'distribusiKembali',
-                'perangkatDaerah' => fn ($q) => $q->withTrashed()->select('id', 'kode_perangkat_daerah'),
-                'pic' => fn ($q) => $q->withTrashed()->select('id', 'telp'),
+        'distribusiSerah.bastKembali:id,closed_at',
+        'distribusiKembali',
+        'perangkatDaerah' => fn ($q) => $q->withTrashed()->select('id', 'kode_perangkat_daerah'),
+        'pic' => fn ($q) => $q->withTrashed()->select('id', 'telp'),
             ])
             ->when($tipe, fn ($qb) => $qb->where('tipe', $tipe->value))
             ->when($pd, fn ($qb) => $qb->where('perangkat_daerah_id', $pd))
@@ -59,7 +59,8 @@ class BastController extends Controller
             ->when($status, fn ($qb) => match ($status) {
                 StatusBast::Draft => $qb->whereNull('file_path')->whereNull('closed_at'),
                 StatusBast::Terunggah => $qb->whereNotNull('file_path')->whereNull('closed_at'),
-                StatusBast::Selesai => $qb->whereNotNull('closed_at'),
+                StatusBast::Selesai => $qb->selesaiAktif(),
+                StatusBast::Kadaluarsa => $qb->kadaluarsa(),
             })
             ->when($q !== '', function ($qb) use ($q) {
                 $like = '%'.addcslashes($q, '%_\\').'%';
@@ -78,14 +79,15 @@ class BastController extends Controller
                 });
             });
 
-        // Status is derived (see Bast::status()): draft 0, terunggah 1, selesai 2.
+        // Status is derived (see Bast::status()): draft 0, terunggah 1, selesai 2, kadaluarsa 3.
         match ($sort) {
             'tanggal' => $query->orderBy('tanggal', $dir),
             'tipe' => $query->orderBy('tipe', $dir),
             'pd' => $query->orderBy('perangkat_daerah_nama', $dir),
             'pic' => $query->orderBy('pihak_dua_nama', $dir),
             'status' => $query->orderByRaw(
-                'CASE WHEN closed_at IS NOT NULL THEN 2 WHEN file_path IS NOT NULL THEN 1 ELSE 0 END '.$dir,
+                'CASE WHEN basts.closed_at IS NOT NULL THEN (CASE WHEN '.Bast::SQL_KADALUARSA.' THEN 3 ELSE 2 END) '
+                .'WHEN basts.file_path IS NOT NULL THEN 1 ELSE 0 END '.$dir,
             ),
         };
 

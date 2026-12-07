@@ -24,7 +24,7 @@
         bast: {
             id: number;
             nomor_bast: string;
-            status: "draft" | "terunggah" | "selesai";
+            status: "draft" | "terunggah" | "selesai" | "kadaluarsa";
             bisa_unggah_file: boolean;
             bisa_hapus_file: boolean;
             bisa_ganti_file_selesai: boolean;

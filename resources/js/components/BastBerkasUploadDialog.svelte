@@ -35,7 +35,7 @@
         bast: {
             id: number;
             nomor_bast: string;
-            status: "draft" | "terunggah" | "selesai";
+            status: "draft" | "terunggah" | "selesai" | "kadaluarsa";
             bukan_baik: BukanBaik[];
             file: object | null;
         };
@@ -51,7 +51,9 @@
     let processing = $state(false);
 
     // After finishing, the file can only be replaced (with a reason; the old one goes to the log).
-    const sudahSelesai = $derived(bast.status === "selesai");
+    const sudahSelesai = $derived(
+        bast.status === "selesai" || bast.status === "kadaluarsa",
+    );
     const bisaSelesaikan = $derived(!sudahSelesai && can("bast.close"));
     const diblokir = $derived(bast.bukan_baik.length > 0);
     const judul = $derived(

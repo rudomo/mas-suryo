@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Distribusi;
 
-use App\Enums\StatusBast;
+// use App\Enums\StatusBast;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Distribusi\PasangRequest;
 use App\Http\Requests\Distribusi\TerpasangHapusRequest;
@@ -143,11 +143,12 @@ class PerangkatTerpasangController extends Controller
                     'tanggal_serah' => $s->tanggal_serah?->toDateString(),
                     'bast_id' => $s->bast_serah_id,
                     'nomor_bast' => $s->bastSerah->nomor_bast,
-                    'bast_status' => $s->bastSerah->status()->value,
+                    'status' => $s->bastSerah->statusDasar()->value,
                     // Delete only while the BAST is a draft or terunggah. Kondisi can change in any status.
                     'bisa_dihapus' => $s->bastSerah->bisaDihapus(),
                     // Pulling back needs a finished penyerahan BAST.
-                    'bisa_ditarik' => $s->bastSerah->status() === StatusBast::Selesai,
+                    // 'bisa_ditarik' => $s->bastSerah->status() === StatusBast::Selesai,
+                    'bisa_ditarik' => $s->bastSerah->sudahSelesai(),
                     'bast_ada_berkas' => $s->bastSerah->file_path !== null,
                     'jumlah_item_bast' => (int) ($jumlahItem[$s->bast_serah_id] ?? 1),
                 ])->values(),
@@ -200,7 +201,8 @@ class PerangkatTerpasangController extends Controller
     {
         $bast = $stay->bastSerah;
         // On a draft or terunggah BAST the service removes the uploaded file.
-        $berkasDihapus = $bast->file_path !== null && $bast->status() !== StatusBast::Selesai;
+        // $berkasDihapus = $bast->file_path !== null && $bast->status() !== StatusBast::Selesai;
+        $berkasDihapus = $bast->file_path !== null && ! $bast->sudahSelesai();
 
         try {
             $service->ubahKondisi(
@@ -235,7 +237,7 @@ class PerangkatTerpasangController extends Controller
             return response()->json(['message' => 'Perangkat ini tidak lagi terpasang.'], 422);
         }
 
-        if ($stay->bastSerah->status() !== StatusBast::Selesai) {
+        if (! $stay->bastSerah->sudahSelesai()) {
             return response()->json([
                 'message' => 'Perangkat ini belum dapat ditarik karena BAST penyerahannya belum selesai.',
             ], 422);

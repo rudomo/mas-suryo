@@ -42,9 +42,9 @@ class BastFileService
         try {
             return DB::transaction(function () use ($bast, $oleh, $file, $alasan, $selesai, &$pathBaru): Bast {
                 $bast = $this->kunci($bast);
-                $status = $bast->status();
+                $sudahSelesai = $bast->sudahSelesai();
 
-                if ($status === StatusBast::Selesai) {
+                if ($sudahSelesai) {
                     if ($selesai) {
                         throw new DistribusiException('BAST ini sudah selesai.');
                     }
@@ -66,7 +66,7 @@ class BastFileService
                     throw new DistribusiException('Berkas gagal disimpan. Coba lagi.');
                 }
 
-                if ($status === StatusBast::Selesai) {
+                if ($sudahSelesai) {
                     BastFileLog::create([
                         'bast_id' => $bast->id,
                         'user_id' => $oleh->id,
@@ -114,7 +114,7 @@ class BastFileService
         return DB::transaction(function () use ($bast): Bast {
             $bast = $this->kunci($bast);
 
-            if ($bast->status() === StatusBast::Selesai) {
+            if ($bast->sudahSelesai()) {
                 throw new DistribusiException('BAST yang sudah selesai hanya dapat diganti berkasnya, tidak dihapus.');
             }
 
@@ -138,7 +138,7 @@ class BastFileService
         return DB::transaction(function () use ($bast, $oleh): Bast {
             $bast = $this->kunci($bast);
 
-            if ($bast->status() === StatusBast::Selesai) {
+            if ($bast->sudahSelesai()) {
                 throw new DistribusiException('BAST ini sudah selesai.');
             }
 

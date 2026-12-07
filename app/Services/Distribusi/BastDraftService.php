@@ -2,7 +2,7 @@
 
 namespace App\Services\Distribusi;
 
-use App\Enums\StatusBast;
+// use App\Enums\StatusBast;
 use App\Enums\TipeBast;
 use App\Models\Barang;
 use App\Models\Bast;
@@ -431,7 +431,7 @@ class BastDraftService
             throw new DistribusiException('BAST tidak ditemukan.');
         }
 
-        if ($segar->status() === StatusBast::Selesai) {
+        if ($segar->sudahSelesai()) {
             throw new DistribusiException('BAST yang sudah selesai tidak dapat diubah atau dihapus.');
         }
 

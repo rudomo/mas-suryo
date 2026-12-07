@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Distribusi;
 
-use App\Enums\StatusBast;
+// use App\Enums\StatusBast;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Distribusi\BastFileRequest;
 use App\Models\Bast;
@@ -30,7 +30,7 @@ class BastFileController extends Controller
     /** Mengunggah berkas; juga dipakai untuk "Upload dan Selesai" dan unggah ulang setelah selesai. */
     public function store(BastFileRequest $request, Bast $bast, BastFileService $berkas): RedirectResponse
     {
-        $sudahSelesai = $bast->status() === StatusBast::Selesai;
+        $sudahSelesai = $bast->sudahSelesai();
         $selesai = $request->boolean('selesai');
 
         try {

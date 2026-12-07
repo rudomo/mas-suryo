@@ -7,6 +7,7 @@ use App\Enums\TipeBast;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Header dokumen BAST. Baris barangnya adalah DistribusiBarang:
@@ -25,6 +26,15 @@ class Bast extends Model
 {
     /** Kolom berkas: satu-satunya yang boleh berubah pada BAST yang sudah selesai. */
     public const KOLOM_BERKAS = ['file_path', 'file_nama', 'file_mime', 'file_ukuran'];
+    /**
+     * Kadaluarsa: penyerahan yang sudah selesai dan semua perangkatnya sudah ditarik lewat BAST
+     * penarikan yang juga sudah selesai (penarikan draft masih bisa dihapus, jadi belum dihitung).
+     * Satu sumber untuk filter, urutan, dan status(); untuk query di tabel basts tanpa alias.
+     */
+    public const SQL_KADALUARSA = "basts.tipe = 'penyerahan' AND basts.closed_at IS NOT NULL "
+        .'AND EXISTS (SELECT 1 FROM distribusi_barangs d WHERE d.bast_serah_id = basts.id) '
+        .'AND NOT EXISTS (SELECT 1 FROM distribusi_barangs d2 LEFT JOIN basts k ON k.id = d2.bast_kembali_id '
+        .'WHERE d2.bast_serah_id = basts.id AND (d2.bast_kembali_id IS NULL OR k.closed_at IS NULL))';
 
     protected $fillable = [
         'tipe', 'nomor_bast', 'perangkat_daerah_id', 'pic_id', 'user_id',
@@ -113,7 +123,32 @@ class Bast extends Model
             : $this->distribusiSerah();
     }
 
+    /** Penyerahan selesai yang semua perangkatnya sudah ditarik (lihat SQL_KADALUARSA). */
+    public function scopeKadaluarsa(Builder $query): Builder
+    {
+        return $query->whereRaw(self::SQL_KADALUARSA);
+    }
+
+    /** Selesai tetapi belum kadaluarsa. */
+    public function scopeSelesaiAktif(Builder $query): Builder
+    {
+        return $query->whereNotNull('basts.closed_at')->whereRaw('NOT ('.self::SQL_KADALUARSA.')');
+    }
+
     public function status(): StatusBast
+    {
+        if ($this->closed_at !== null && $this->semuaDitarik()) {
+            return StatusBast::Kadaluarsa;
+        }
+
+        return $this->statusDasar();
+    }
+
+    /**
+     * Status tanpa pemeriksaan kadaluarsa (tanpa query): draft, terunggah, atau selesai.
+     * Cukup bila BAST pasti belum kadaluarsa, mis. BAST dari perangkat yang masih terpasang.
+     */
+    public function statusDasar(): StatusBast
     {
         return match (true) {
             $this->closed_at !== null => StatusBast::Selesai,
@@ -122,10 +157,16 @@ class Bast extends Model
         };
     }
 
+    /** Selesai atau kadaluarsa: BAST sudah dibekukan (hanya berkasnya yang boleh diganti). */
+    public function sudahSelesai(): bool
+    {
+        return $this->closed_at !== null;
+    }
+
     /** Draft atau terunggah: BAST belum selesai. */
     public function masihDraft(): bool
     {
-        return $this->status() !== StatusBast::Selesai;
+        return ! $this->sudahSelesai();
     }
 
     /** Edit data pihak, tanggal, tempat, dan catatan. Menghapus berkas yang sudah diunggah. */
@@ -148,17 +189,40 @@ class Bast extends Model
     /** Hapus berkas (terunggah kembali menjadi draft). */
     public function bisaHapusFile(): bool
     {
-        return $this->status() === StatusBast::Terunggah;
+        return $this->statusDasar() === StatusBast::Terunggah;
     }
 
-    /** Unggah ulang setelah selesai; berkas lama masuk bast_file_logs. */
+    /** Unggah ulang setelah selesai (juga kadaluarsa); berkas lama masuk bast_file_logs. */
     public function bisaGantiFileSelesai(): bool
     {
-        return $this->status() === StatusBast::Selesai;
+        return $this->sudahSelesai();
     }
 
     public function bisaDiselesaikan(): bool
     {
-        return $this->status() === StatusBast::Terunggah;
+        return $this->statusDasar() === StatusBast::Terunggah;
+    }
+
+    /**
+     * Semua perangkat BAST penyerahan ini sudah ditarik lewat BAST penarikan yang selesai.
+     * Memakai relasi yang sudah dimuat (distribusiSerah.bastKembali) bila ada, jika tidak 1 query.
+     */
+    private function semuaDitarik(): bool
+    {
+        if ($this->tipe !== TipeBast::Penyerahan) {
+            return false;
+        }
+
+        if ($this->relationLoaded('distribusiSerah')) {
+            $stays = $this->distribusiSerah;
+
+            if ($stays->isNotEmpty() && $stays->every(fn (DistribusiBarang $s): bool => $s->relationLoaded('bastKembali'))) {
+                return $stays->every(
+                    fn (DistribusiBarang $s): bool => $s->bast_kembali_id !== null && $s->bastKembali?->closed_at !== null,
+                );
+            }
+        }
+
+        return static::query()->whereKey($this->getKey())->kadaluarsa()->exists();
     }
 }

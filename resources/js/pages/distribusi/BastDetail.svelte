@@ -49,7 +49,7 @@
         jabatan: string | null;
     };
     type Koordinat = { teks: string; url: string };
-    type StatusKey = "draft" | "terunggah" | "selesai";
+    type StatusKey = "draft" | "terunggah" | "selesai" | "kadaluarsa";
     type Ditarik = {
         bast_id: number;
         nomor_bast: string;

@@ -2,7 +2,7 @@
 
 namespace App\Services\Distribusi;
 
-use App\Enums\StatusBast;
+// use App\Enums\StatusBast;
 use App\Models\Barang;
 use App\Models\Bast;
 use App\Models\DistribusiBarang;
@@ -142,7 +142,7 @@ class DistribusiBarangService
                 'catatan' => $catatan,
             ]);
 
-            if ($bast->status() !== StatusBast::Selesai) {
+            if (! $bast->sudahSelesai()) {
                 $this->berkas->hapusBerkasDraft($bast);
             }
 
