@@ -27,6 +27,27 @@ class NomorSuratKehilangan
     }
 
     /**
+     * Nomor urut yang diketik: kosong = null (belum bernomor), selain itu harus angka.
+     * Batas 1..MAKS_URUT diperiksa di susun().
+     *
+     * @throws DistribusiException
+     */
+    public function urut(mixed $nilai): ?int
+    {
+        $teks = trim((string) $nilai);
+
+        if ($teks === '') {
+            return null;
+        }
+
+        if (! ctype_digit($teks)) {
+            throw new DistribusiException('Nomor urut surat harus berupa angka.');
+        }
+
+        return (int) $teks;
+    }
+
+    /**
      * Nomor lengkap, mis. 000.1.7.3/KH/12/408.52/2026.
      *
      * @throws DistribusiException

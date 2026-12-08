@@ -29,18 +29,24 @@ class BastFileService
 
     public const FOLDER = 'bast';
 
+    public function __construct(private readonly SuratKehilanganService $kehilangan)
+    {
+    }
+
     /**
      * Mengunggah berkas. $selesai = true menyelesaikan BAST sekaligus (hanya dari draft/terunggah).
+     * $nomorUrut (hanya surat kehilangan yang belum selesai) mengisi nomor surat dalam transaksi yang
+     * sama; surat kehilangan tidak bisa diselesaikan selama belum bernomor.
      * Bila gagal (termasuk diblokir karena ada perangkat bukan Baik), tidak ada yang tersimpan.
      *
      * @throws DistribusiException
      */
-    public function unggah(Bast $bast, User $oleh, UploadedFile $file, ?string $alasan = null, bool $selesai = false): Bast
+    public function unggah(Bast $bast, User $oleh, UploadedFile $file, ?string $alasan = null, bool $selesai = false, mixed $nomorUrut = null): Bast
     {
         $pathBaru = null;
 
         try {
-            return DB::transaction(function () use ($bast, $oleh, $file, $alasan, $selesai, &$pathBaru): Bast {
+            return DB::transaction(function () use ($bast, $oleh, $file, $alasan, $selesai, $nomorUrut, &$pathBaru): Bast {
                 $bast = $this->kunci($bast);
                 $sudahSelesai = $bast->sudahSelesai();
 
@@ -54,8 +60,12 @@ class BastFileService
                     if ($alasan === null) {
                         throw new DistribusiException('Alasan penggantian berkas wajib diisi.');
                     }
-                } elseif ($selesai) {
-                    $this->pastikanBisaSelesai($bast);
+                } else {
+                    $this->kehilangan->isiNomor($bast, $nomorUrut);
+
+                    if ($selesai) {
+                        $this->pastikanBisaSelesai($bast);
+                    }
                 }
 
                 $pathBaru = Storage::disk(self::DISK)->putFile(self::FOLDER, $file);
@@ -88,6 +98,7 @@ class BastFileService
                 ]);
 
                 if ($selesai) {
+                    $this->kehilangan->tutup($bast);
                     $bast->forceFill(['closed_at' => now(), 'closed_by' => $oleh->id]);
                 }
 
@@ -147,6 +158,7 @@ class BastFileService
             }
 
             $this->pastikanBisaSelesai($bast);
+            $this->kehilangan->tutup($bast);
 
             $bast->forceFill(['closed_at' => now(), 'closed_by' => $oleh->id])->save();
 

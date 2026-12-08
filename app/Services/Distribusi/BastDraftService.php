@@ -23,8 +23,10 @@ class BastDraftService
         'catatan' => null,
     ];
 
-    public function __construct(private readonly BastFileService $berkas)
-    {
+    public function __construct(
+        private readonly BastFileService $berkas,
+        private readonly SuratKehilanganService $kehilangan,
+    ) {
     }
 
     /**
@@ -47,6 +49,16 @@ class BastDraftService
     {
         return DB::transaction(function () use ($bast, $data): Bast {
             $bast = $this->kunciDraft($bast);
+
+            if ($bast->tipe === TipeBast::Kehilangan) {
+                // Surat kehilangan: tanpa Pihak Kesatu, stay tidak disentuh; lihat SuratKehilanganService.
+                if ($this->kehilangan->perbarui($bast, $data)) {
+                    $this->berkas->hapusBerkasDraft($bast);
+                }
+
+                return $bast;
+            }
+
             $nilai = [];
 
             // Pihak Kesatu. Keeping the current one is always allowed, even if the role was removed.
@@ -141,7 +153,11 @@ class BastDraftService
     {
         DB::transaction(function () use ($bast, $oleh, $alasan): void {
             $bast = $this->kunciDraft($bast);
+            if ($bast->tipe === TipeBast::Kehilangan) {
+                $this->berkas->hapusDiskSetelahCommit($this->kehilangan->hapus($bast, $oleh, $this->bersihkan($alasan)));
 
+                return;
+            }
             if ($bast->tipe === TipeBast::Penarikan) {
                 $this->hapusPenarikan($bast, $oleh, $this->bersihkan($alasan));
 

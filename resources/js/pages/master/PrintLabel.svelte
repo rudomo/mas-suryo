@@ -265,7 +265,7 @@
                 />
                 <Input
                     type="search"
-                    placeholder="Cari kode aset, tanggal (2026-11-30), atau pencetak…"
+                    placeholder="Pencarian…"
                     class="h-8 pl-9 text-xs md:text-xs"
                     bind:value={search}
                     oninput={onSearchInput}
@@ -406,9 +406,9 @@
                             </li>
                             <li>
                                 <span class="font-mono">{"{n:5}"}</span>
-                                nomor urut 5 digit (<span class="font-mono"
-                                    >{"{n}"}</span
-                                > tanpa nol di depan)
+                                nomor urut 5 digit (<span class="font-mono">
+                                    {"{n}"}
+                                </span> tanpa nol di depan)
                             </li>
                             <li>
                                 <span class="font-mono">{"{Y}"}</span>

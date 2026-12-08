@@ -14,6 +14,7 @@
 /resources/js/routes
 /resources/js/wayfinder
 /vendor
+vite.config.ts.unused
 .DS_Store
 .env
 .env.backup
