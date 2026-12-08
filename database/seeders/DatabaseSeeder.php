@@ -41,6 +41,7 @@ class DatabaseSeeder extends Seeder
             RolesAndPermissionsSeeder::class,
             KodeFormatSeeder::class,
             KodeFormatBastSeeder::class,
+            KodeFormatKehilanganSeeder::class,
         ]);
     }
 }

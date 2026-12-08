@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
  *   {n}       nomor urut tanpa nol di depan            7 -> 7
  *   {n:5}     nomor urut, nol di depan sampai 5 digit (1..12)   7 -> 00007
  *   {Y}       tahun 4 digit saat kode diterbitkan
+ *   {s}       kode_surat Perangkat Daerah (hanya untuk format nomor surat kehilangan)
  * Contoh: {t:405.18}{n:5}{Y} -> 405.18.00001.2026
  *
  * Format aset (label) aktif = 1 dan nomornya dicatat di tabel kodes.
@@ -30,6 +31,12 @@ class KodeFormat extends Model
     public const MAX_PANJANG = 50;
     /** Nama baris format nomor BAST (aktif = NULL; dicari lewat nama, bukan id). */
     public const NAMA_BAST = 'Kode Format Bast';
+    /**
+     * Nama baris format nomor surat kehilangan (aktif = NULL). Tidak ada penghitung: nomor urut
+     * diketik orang pada surat. Token {s} = kode_surat Perangkat Daerah; hanya sah di format ini.
+     * Contoh: {t:000.1.7.3}{t:KH}{n}{s}{Y} -> 000.1.7.3/KH/12/408.52/2026
+     */
+    public const NAMA_KEHILANGAN = 'Kode Format Kehilangan';
 
     protected $fillable = ['nama', 'pola', 'pemisah', 'nomor_awal', 'tahun', 'aktif'];
 
@@ -92,10 +99,10 @@ class KodeFormat extends Model
         return $this->render($this->nomorBerikutnya());
     }
 
-    /** Ubah pola menjadi kode untuk nomor dan tanggal tertentu. */
-    public function render(int $nomor, ?\DateTimeInterface $tanggal = null): string
+    /** Ubah pola menjadi kode untuk nomor dan tanggal tertentu ($kodeSurat untuk token {s}). */
+    public function render(int $nomor, ?\DateTimeInterface $tanggal = null, ?string $kodeSurat = null): string
     {
-        return static::renderPola($this->pola, $nomor, $tanggal, $this->pemisah ?? '.');
+        return static::renderPola($this->pola, $nomor, $tanggal, $this->pemisah ?? '.', $kodeSurat);
     }
 
     public static function renderPola(
@@ -103,6 +110,7 @@ class KodeFormat extends Model
         int $nomor,
         ?\DateTimeInterface $tanggal = null,
         string $pemisah = '.',
+        ?string $kodeSurat = null,
     ): string {
         $tanggal ??= new \DateTimeImmutable();
 
@@ -110,6 +118,7 @@ class KodeFormat extends Model
 
         $bagian = array_map(fn (string $isi): string => match (true) {
             $isi === 'Y' => $tanggal->format('Y'),
+            $isi === 's' => (string) $kodeSurat,
             $isi === 'n' => (string) $nomor,
             str_starts_with($isi, 'n:') => str_pad((string) $nomor, (int) substr($isi, 2), '0', STR_PAD_LEFT),
             str_starts_with($isi, 't:') => substr($isi, 2),
@@ -123,9 +132,12 @@ class KodeFormat extends Model
      * Validasi pola. Mengembalikan daftar pesan kesalahan (kosong = valid).
      * Pakai saat menyimpan format (mis. di Form Request).
      *
+     * $denganKodeSurat = true untuk format nomor surat: token {s} wajib ada tepat satu kali.
+     * Untuk format lain (label) token {s} ditolak.
+     *
      * @return list<string>
      */
-    public static function polaErrors(string $pola): array
+    public static function polaErrors(string $pola, bool $denganKodeSurat = false): array
     {
         if (! preg_match('/^(?:\{[^{}]+\})+$/', $pola)) {
             return ['Pola hanya boleh berisi token, misalnya {t:405.18}{n:5}{Y}.'];
@@ -135,6 +147,7 @@ class KodeFormat extends Model
 
         $errors = [];
         $jumlahNomor = 0;
+        $jumlahSurat = 0;
 
         foreach ($cocok[1] as $isi) {
             if (preg_match('/^n(?::(\d{1,2}))?$/', $isi, $n)) {
@@ -147,6 +160,12 @@ class KodeFormat extends Model
                 if (! preg_match('/^[A-Za-z0-9._\/-]+$/', $t[1])) {
                     $errors[] = 'Teks tetap {t:...} hanya boleh berisi huruf, angka, titik, garis miring, strip, dan garis bawah.';
                 }
+            } elseif ($isi === 's') {
+                if ($denganKodeSurat) {
+                    $jumlahSurat++;
+                } else {
+                    $errors[] = 'Token {s} hanya untuk format nomor surat.';
+                }
             } elseif ($isi !== 'Y') {
                 $errors[] = 'Token tidak dikenal. Gunakan {t:teks}, {n}, {n:5}, atau {Y}.';
             }
@@ -156,7 +175,11 @@ class KodeFormat extends Model
             $errors[] = 'Pola harus memuat tepat satu token nomor urut {n} atau {n:5}.';
         }
 
-        if ($errors === [] && strlen(static::renderPola($pola, 4294967295)) > self::MAX_PANJANG) {
+        if ($denganKodeSurat && $jumlahSurat !== 1) {
+            $errors[] = 'Pola nomor surat harus memuat tepat satu token {s}.';
+        }
+
+        if ($errors === [] && ! $denganKodeSurat && strlen(static::renderPola($pola, 4294967295)) > self::MAX_PANJANG) {
             $errors[] = 'Kode terlalu panjang (maksimum '.self::MAX_PANJANG.' karakter).';
         }
 

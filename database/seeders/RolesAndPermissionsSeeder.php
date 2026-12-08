@@ -29,6 +29,8 @@ class RolesAndPermissionsSeeder extends Seeder
 
         'riwayat_kondisi.view',
 
+        'hilang.view', 'hilang.record', 'hilang.update',
+
         'users.manage', 'roles.manage',
     ];
 
@@ -42,6 +44,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'kode.print',
         'master.view', 'master.create', 'master.update',
         'riwayat_kondisi.view',
+        'hilang.view', 'hilang.record',
     ];
 
     public function run(): void

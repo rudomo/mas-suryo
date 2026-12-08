@@ -61,6 +61,18 @@ class Barang extends Model
         return $this->hasMany(RiwayatKondisi::class);
     }
 
+    /** Semua catatan kehilangan perangkat ini (termasuk yang sudah ditemukan). */
+    public function hilangs(): HasMany
+    {
+        return $this->hasMany(BarangHilang::class);
+    }
+
+    /** Kehilangan yang masih terbuka (paling banyak satu). */
+    public function hilangAktif(): HasOne
+    {
+        return $this->hasOne(BarangHilang::class)->where('aktif', 1);
+    }
+
     public function scopeDiGudang(Builder $query): void
     {
         $query->whereNull('perangkat_daerah_id');

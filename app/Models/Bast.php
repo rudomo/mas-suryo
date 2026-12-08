@@ -37,12 +37,12 @@ class Bast extends Model
         .'WHERE d2.bast_serah_id = basts.id AND (d2.bast_kembali_id IS NULL OR k.closed_at IS NULL))';
 
     protected $fillable = [
-        'tipe', 'nomor_bast', 'perangkat_daerah_id', 'pic_id', 'user_id',
-        'tanggal', 'tempat', 'file_path', 'catatan',
-        'pihak_satu_nama', 'pihak_satu_nip', 'pihak_satu_jabatan',
-        'pihak_dua_nama', 'pihak_dua_nip', 'pihak_dua_jabatan',
-        'perangkat_daerah_nama',
-        'file_nama', 'file_mime', 'file_ukuran',
+     'tipe', 'nomor_bast', 'nomor_urut', 'nomor_sementara', 'perangkat_daerah_id', 'pic_id', 'user_id',
+     'tanggal', 'tempat', 'file_path', 'catatan',
+     'pihak_satu_nama', 'pihak_satu_nip', 'pihak_satu_jabatan',
+     'pihak_dua_nama', 'pihak_dua_nip', 'pihak_dua_jabatan',
+     'perangkat_daerah_nama',
+     'file_nama', 'file_mime', 'file_ukuran',
     ];
 
     protected function casts(): array
@@ -50,6 +50,8 @@ class Bast extends Model
         return [
             'tipe' => TipeBast::class,
             'tanggal' => 'date',
+            'nomor_urut' => 'integer',
+            'nomor_sementara' => 'boolean',
             'file_ukuran' => 'integer',
             'closed_at' => 'datetime',
         ];
@@ -115,10 +117,17 @@ class Bast extends Model
         return $this->hasMany(BastFileLog::class);
     }
 
+    /** Perangkat yang dilaporkan hilang pada surat kehilangan ini (tipe kehilangan). */
+    public function hilangs(): HasMany
+    {
+        return $this->hasMany(BarangHilang::class);
+    }
+
     /** Baris barang pada dokumen ini, sesuai tipenya (untuk cetak BAST). */
     public function lines(): HasMany
     {
-        return $this->tipe === TipeBast::Penarikan
+        // Penarikan dan kehilangan sama-sama menutup stay (bast_kembali_id).
+        return in_array($this->tipe, [TipeBast::Penarikan, TipeBast::Kehilangan], true)
             ? $this->distribusiKembali()
             : $this->distribusiSerah();
     }
