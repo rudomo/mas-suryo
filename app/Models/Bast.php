@@ -7,6 +7,7 @@ use App\Enums\TipeBast;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -123,15 +124,27 @@ class Bast extends Model
         return $this->hasMany(BarangHilang::class);
     }
 
-    /** Baris barang pada dokumen ini, sesuai tipenya (untuk cetak BAST). */
-    public function lines(): HasMany
+    /**
+     * Stay perangkat pada surat kehilangan, lewat barang_hilangs. Stay-nya baru ditutup
+     * (bast_kembali_id) saat surat selesai, jadi selama draft hanya jalur ini yang menemukannya.
+     */
+    public function distribusiHilang(): HasManyThrough
     {
-        // Penarikan dan kehilangan sama-sama menutup stay (bast_kembali_id).
-        return in_array($this->tipe, [TipeBast::Penarikan, TipeBast::Kehilangan], true)
-            ? $this->distribusiKembali()
-            : $this->distribusiSerah();
+        return $this->hasManyThrough(DistribusiBarang::class, BarangHilang::class, 'bast_id', 'id', 'id', 'distribusi_barang_id');
     }
 
+    /**
+     * Baris barang pada dokumen ini, sesuai tipenya (untuk cetak BAST).
+     * Catatan: kehilangan mengembalikan HasManyThrough; ->update() lewat relasi ini tidak dipakai.
+     */
+    public function lines(): HasMany|HasManyThrough
+    {
+        return match ($this->tipe) {
+            TipeBast::Penarikan => $this->distribusiKembali(),
+            TipeBast::Kehilangan => $this->distribusiHilang(),
+            default => $this->distribusiSerah(),
+        };
+    }
     /** Penyerahan selesai yang semua perangkatnya sudah ditarik (lihat SQL_KADALUARSA). */
     public function scopeKadaluarsa(Builder $query): Builder
     {

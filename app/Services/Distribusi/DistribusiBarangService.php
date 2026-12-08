@@ -4,6 +4,7 @@ namespace App\Services\Distribusi;
 
 // use App\Enums\StatusBast;
 use App\Models\Barang;
+use App\Models\BarangHilang;
 use App\Models\Bast;
 use App\Models\DistribusiBarang;
 use App\Models\Kondisi;
@@ -111,7 +112,9 @@ class DistribusiBarangService
             }
 
             $barang = Barang::withTrashed()->lockForUpdate()->findOrFail($stay->barang_id);
-
+            if (BarangHilang::query()->where('barang_id', $barang->id)->where('aktif', 1)->exists()) {
+                throw new DistribusiException('Perangkat ini dilaporkan hilang. Gunakan "Ditemukan" untuk mengubah statusnya.');
+            }
             $catatan = $this->bersihkan($catatan);
 
             if ($catatan === null) {

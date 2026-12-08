@@ -17,6 +17,9 @@ class PerubahanPerangkat extends Model
 
     public const HAPUS_BAST = 'hapus_bast';
 
+    /** Perangkat ditandai ditemukan selagi surat kehilangannya masih draft (dikeluarkan dari draft). */
+    public const TEMUKAN_DRAFT = 'temukan_draft';
+
     protected $fillable = [
         'jenis', 'barang_id', 'perangkat_daerah_id', 'user_id',
         'bast_id', 'nomor_bast', 'distribusi_barang_id',

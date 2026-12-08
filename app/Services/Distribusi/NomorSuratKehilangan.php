@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Services\Distribusi;
+
+use App\Models\Bast;
+use App\Models\KodeFormat;
+use App\Models\PerangkatDaerah;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+
+/**
+ * Nomor surat kehilangan. Aplikasi tidak menghitung nomor urutnya: orang mengetiknya sesuai
+ * surat yang dibuat Perangkat Daerah. Aplikasi hanya menyusun nomor lengkap dari format
+ * (kode_formats "Kode Format Kehilangan"), nomor urut yang diketik, kode_surat PD dan tahun surat.
+ * Selama nomor urut belum diisi, basts.nomor_bast berisi penanda sementara (nomor_sementara = true).
+ */
+class NomorSuratKehilangan
+{
+    public const AWALAN_SEMENTARA = 'KH-SEMENTARA-';
+
+    public const MAKS_URUT = 99999;
+
+    /** Penanda unik pengisi basts.nomor_bast selama nomor sebenarnya belum diketik. */
+    public function sementara(): string
+    {
+        return self::AWALAN_SEMENTARA.Str::upper(Str::random(12));
+    }
+
+    /**
+     * Nomor lengkap, mis. 000.1.7.3/KH/12/408.52/2026.
+     *
+     * @throws DistribusiException
+     */
+    public function susun(PerangkatDaerah $pd, int $urut, Carbon|string $tanggal): string
+    {
+        if ($urut < 1 || $urut > self::MAKS_URUT) {
+            throw new DistribusiException('Nomor urut surat harus antara 1 dan '.self::MAKS_URUT.'.');
+        }
+
+        if (blank($pd->kode_surat)) {
+            throw new DistribusiException("Kode surat {$pd->nama} belum diisi. Isi dulu di Data Perangkat Daerah.");
+        }
+
+        $format = KodeFormat::query()->where('nama', KodeFormat::NAMA_KEHILANGAN)->first();
+
+        if (! $format) {
+            throw new DistribusiException('Format nomor surat kehilangan belum tersedia (jalankan KodeFormatKehilanganSeeder).');
+        }
+
+        return $format->render($urut, Carbon::parse($tanggal), $pd->kode_surat);
+    }
+
+    /**
+     * Nomor tidak boleh sama dengan nomor BAST/surat lain (kolom nomor_bast unik).
+     *
+     * @throws DistribusiException
+     */
+    public function pastikanBelumDipakai(string $nomor, ?int $kecualiBastId = null): void
+    {
+        $dipakai = Bast::query()
+            ->where('nomor_bast', $nomor)
+            ->when($kecualiBastId !== null, fn ($query) => $query->whereKeyNot($kecualiBastId))
+            ->exists();
+
+        if ($dipakai) {
+            throw new DistribusiException("Nomor surat {$nomor} sudah dipakai.");
+        }
+    }
+}
