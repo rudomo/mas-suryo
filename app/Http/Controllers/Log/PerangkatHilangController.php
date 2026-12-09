@@ -49,6 +49,12 @@ class PerangkatHilangController extends Controller
                 'perangkatDaerah:id,nama,kode_perangkat_daerah',
                 'kondisiDitemukan:id,kondisi',
                 'penemu:id,name',
+                'barang' => fn ($b) => $b->with('kategoriBarang:id,nama,icon'),
+                'bast:id,nomor_bast,nomor_sementara',
+                'perangkatDaerah:id,nama,kode_perangkat_daerah',
+                'kondisiDitemukan:id,kondisi',
+                'penemu:id,name',
+                'pencatat:id,name',
             ])
             ->when($di === 'gudang', fn ($qb) => $qb->whereNull('barang_hilangs.perangkat_daerah_id'))
             ->when(is_int($di), fn ($qb) => $qb->where('barang_hilangs.perangkat_daerah_id', $di))
@@ -156,6 +162,7 @@ class PerangkatHilangController extends Controller
             'barang_kode' => $barang->kode,
             'barang_serial' => $barang->serial,
             'kategori_nama' => $barang->kategoriBarang?->nama,
+            'kategori_icon' => $barang->kategoriBarang?->icon,
             'perangkat_daerah_id' => $h->perangkat_daerah_id,
             'hilang_di' => $pd === null ? 'Gudang' : ($pd->kode_perangkat_daerah ?: $pd->nama),
             'hilang_di_nama' => $pd?->nama,
@@ -169,6 +176,7 @@ class PerangkatHilangController extends Controller
             'kondisi_ditemukan' => $h->kondisiDitemukan?->kondisi,
             'catatan_ditemukan' => $h->catatan_ditemukan,
             'ditemukan_oleh' => $h->penemu?->name,
+                        'dicatat_oleh' => $h->pencatat?->name,
             'kondisi_sebelum_id' => $h->kondisi_sebelum_id,
             'bisa_ditemukan' => $bisaTandai && ! $ditemukan,
         ];

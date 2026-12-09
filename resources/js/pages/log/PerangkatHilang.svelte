@@ -16,13 +16,17 @@
     import ArrowDown from "@lucide/svelte/icons/arrow-down";
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
     import Ellipsis from "@lucide/svelte/icons/ellipsis";
+    import Eye from "@lucide/svelte/icons/eye";
+    import FileText from "@lucide/svelte/icons/file-text";
     import Funnel from "@lucide/svelte/icons/funnel";
     import PackageCheck from "@lucide/svelte/icons/package-check";
     import Search from "@lucide/svelte/icons/search";
     import { untrack } from "svelte";
     import AppHead from "@/components/AppHead.svelte";
+    import CategoryIcon from "@/components/CategoryIcon.svelte";
     import DataPagination from "@/components/DataPagination.svelte";
     import HilangStatusBadge from "@/components/HilangStatusBadge.svelte";
+    import PerangkatHilangDetailDialog from "@/components/PerangkatHilangDetailDialog.svelte";
     import PerangkatHilangTemukanDialog from "@/components/PerangkatHilangTemukanDialog.svelte";
     import { Button } from "@/components/ui/button";
     import {
@@ -47,6 +51,7 @@
         TableRow,
     } from "@/components/ui/table";
     import { can } from "@/lib/can";
+    import { show as bastShow } from "@/routes/distribusi/bast";
 
     type SortKey = "tanggal" | "barang" | "di" | "status";
     type Row = {
@@ -55,6 +60,7 @@
         barang_kode: string | null;
         barang_serial: string | null;
         kategori_nama: string | null;
+        kategori_icon: string | null;
         perangkat_daerah_id: number | null;
         hilang_di: string;
         hilang_di_nama: string | null;
@@ -68,6 +74,7 @@
         kondisi_ditemukan: string | null;
         catatan_ditemukan: string | null;
         ditemukan_oleh: string | null;
+        dicatat_oleh: string | null;
         kondisi_sebelum_id: number;
         bisa_ditemukan: boolean;
     };
@@ -104,7 +111,7 @@
         { value: "ditemukan", label: "Ditemukan" },
     ];
 
-    const canUpdate = $derived(can("hilang.update"));
+    const canViewBast = $derived(can("bast.view"));
 
     const dateFormat = new Intl.DateTimeFormat("id-ID", {
         day: "numeric",
@@ -226,6 +233,15 @@
         temukanTarget = row;
         temukanOpen = true;
     }
+
+    /* ---------- Detail ---------- */
+    let detailOpen = $state(false);
+    let detailTarget = $state<Row | null>(null);
+
+    function openDetail(row: Row) {
+        detailTarget = row;
+        detailOpen = true;
+    }
 </script>
 
 {#snippet sortLabel(label: string, key: SortKey)}
@@ -246,21 +262,37 @@
 {/snippet}
 
 {#snippet rowActions(row: Row)}
-    {#if row.bisa_ditemukan}
-        <DropdownMenu>
-            <DropdownMenuTrigger>
-                {#snippet child({ props })}
-                    <Button
-                        {...props}
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Aksi untuk {row.barang_nama}"
-                    >
-                        <Ellipsis />
-                    </Button>
-                {/snippet}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" class="min-w-44 p-2">
+    <DropdownMenu>
+        <DropdownMenuTrigger>
+            {#snippet child({ props })}
+                <Button
+                    {...props}
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Aksi untuk {row.barang_nama}"
+                >
+                    <Ellipsis />
+                </Button>
+            {/snippet}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" class="min-w-44 p-2">
+            <DropdownMenuItem
+                class="gap-2.5 rounded-lg px-3 py-2"
+                onSelect={() => openDetail(row)}
+            >
+                <Eye />
+                Detail
+            </DropdownMenuItem>
+            {#if row.bast_id !== null && canViewBast}
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    onSelect={() => router.visit(bastShow(row.bast_id!).url)}
+                >
+                    <FileText />
+                    Lihat Surat
+                </DropdownMenuItem>
+            {/if}
+            {#if row.bisa_ditemukan}
                 <DropdownMenuItem
                     class="gap-2.5 rounded-lg px-3 py-2"
                     onSelect={() => openTemukan(row)}
@@ -268,9 +300,9 @@
                     <PackageCheck />
                     Tandai Ditemukan
                 </DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
-    {/if}
+            {/if}
+        </DropdownMenuContent>
+    </DropdownMenu>
 {/snippet}
 
 {#snippet statusInfo(row: Row)}
@@ -279,18 +311,7 @@
         {#if row.ditemukan}
             <div class="text-xs text-muted-foreground">
                 {fmtDate(row.ditemukan_at)}
-                {#if row.kondisi_ditemukan}
-                    · {row.kondisi_ditemukan}
-                {/if}
             </div>
-            {#if row.catatan_ditemukan}
-                <div
-                    class="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]"
-                    title={row.catatan_ditemukan}
-                >
-                    {row.catatan_ditemukan}
-                </div>
-            {/if}
         {/if}
     </div>
 {/snippet}
@@ -427,59 +448,58 @@
         <Table class="table-fixed">
             <TableHeader>
                 <TableRow>
-                    <TableHead class="w-[22%] px-3 whitespace-normal">
+                    <TableHead class="w-[30%] px-3 whitespace-normal">
                         {@render sortLabel("Perangkat", "barang")}
                     </TableHead>
-                    <TableHead class="w-[11%] px-3 whitespace-normal">
+                    <TableHead class="w-[24%] px-3 whitespace-normal">
+                        Serial / Kode
+                    </TableHead>
+                    <TableHead class="w-[14%] px-3 whitespace-normal">
                         {@render sortLabel("Hilang di", "di")}
                     </TableHead>
-                    <TableHead class="w-[11%] px-3 whitespace-normal">
+                    <TableHead class="w-[14%] px-3 whitespace-normal">
                         {@render sortLabel("Tgl Hilang", "tanggal")}
                     </TableHead>
-                    <TableHead class="w-[24%] px-3 whitespace-normal">
-                        Lokasi & Kronologi
-                    </TableHead>
-                    <TableHead class="w-[13%] px-3 whitespace-normal">
-                        No. Surat
-                    </TableHead>
-                    <TableHead class="w-[19%] px-3 whitespace-normal">
+                    <TableHead class="w-[18%] px-3 whitespace-normal">
                         {@render sortLabel("Status", "status")}
                     </TableHead>
-                    {#if canUpdate}
-                        <TableHead class="w-16 px-3 text-right">
-                            <span class="sr-only">Aksi</span>
-                        </TableHead>
-                    {/if}
+                    <TableHead class="w-16 px-3 text-right">
+                        <span class="sr-only">Aksi</span>
+                    </TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
                 {#each hilangs.data as row (row.id)}
                     <TableRow>
                         <TableCell class="px-3 whitespace-normal">
-                            <div
-                                class="leading-snug font-semibold [overflow-wrap:anywhere]"
-                            >
-                                {row.barang_nama}
+                            <div class="flex items-center gap-3">
+                                <CategoryIcon
+                                    icon={row.kategori_icon}
+                                    tipe="non_consumable"
+                                />
+                                <div class="min-w-0">
+                                    <div
+                                        class="leading-snug font-semibold [overflow-wrap:anywhere]"
+                                    >
+                                        {row.barang_nama}
+                                    </div>
+                                    <div class="text-xs text-muted-foreground">
+                                        {row.kategori_nama ?? "-"}
+                                    </div>
+                                </div>
                             </div>
-                            {#if row.barang_kode}
-                                <div
-                                    class="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]"
-                                >
-                                    {row.barang_kode}
-                                </div>
-                            {/if}
-                            {#if row.barang_serial}
-                                <div
-                                    class="text-xs text-muted-foreground [overflow-wrap:anywhere]"
-                                >
-                                    SN {row.barang_serial}
-                                </div>
-                            {/if}
-                            {#if row.kategori_nama}
-                                <div class="text-xs text-muted-foreground">
-                                    {row.kategori_nama}
-                                </div>
-                            {/if}
+                        </TableCell>
+                        <TableCell class="px-3 whitespace-normal">
+                            <div
+                                class="font-mono text-xs font-semibold [overflow-wrap:anywhere]"
+                            >
+                                SN: {row.barang_serial ?? "-"}
+                            </div>
+                            <div
+                                class="font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]"
+                            >
+                                Kode: {row.barang_kode ?? "-"}
+                            </div>
                         </TableCell>
                         <TableCell class="px-3 whitespace-normal">
                             <div
@@ -493,36 +513,16 @@
                             {fmtDate(row.tanggal_hilang)}
                         </TableCell>
                         <TableCell class="px-3 whitespace-normal">
-                            <div class="leading-snug [overflow-wrap:anywhere]">
-                                {row.lokasi ?? "-"}
-                            </div>
-                            {#if row.kronologi}
-                                <div
-                                    class="line-clamp-3 text-xs text-muted-foreground [overflow-wrap:anywhere]"
-                                    title={row.kronologi}
-                                >
-                                    {row.kronologi}
-                                </div>
-                            {/if}
-                        </TableCell>
-                        <TableCell
-                            class="px-3 font-mono text-xs whitespace-normal [overflow-wrap:anywhere]"
-                        >
-                            {row.nomor_surat ?? "-"}
-                        </TableCell>
-                        <TableCell class="px-3 whitespace-normal">
                             {@render statusInfo(row)}
                         </TableCell>
-                        {#if canUpdate}
-                            <TableCell class="px-3 text-right">
-                                {@render rowActions(row)}
-                            </TableCell>
-                        {/if}
+                        <TableCell class="px-3 text-right">
+                            {@render rowActions(row)}
+                        </TableCell>
                     </TableRow>
                 {:else}
                     <TableRow>
                         <TableCell
-                            colspan={canUpdate ? 7 : 6}
+                            colspan={6}
                             class="py-10 text-center text-muted-foreground"
                         >
                             {emptyText}
@@ -544,24 +544,13 @@
                         >
                             {row.barang_nama}
                         </p>
-                        {#if row.barang_kode}
-                            <p
-                                class="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]"
-                            >
-                                {row.barang_kode}
-                            </p>
-                        {/if}
-                        {#if row.kategori_nama}
-                            <p class="text-xs text-muted-foreground">
-                                {row.kategori_nama}
-                            </p>
-                        {/if}
+                        <p class="text-xs text-muted-foreground">
+                            {row.kategori_nama ?? "-"}
+                        </p>
                     </div>
-                    {#if canUpdate}
-                        <div class="-mt-1 -mr-1 shrink-0">
-                            {@render rowActions(row)}
-                        </div>
-                    {/if}
+                    <div class="-mt-1 -mr-1 shrink-0">
+                        {@render rowActions(row)}
+                    </div>
                 </div>
 
                 <div class="mt-2">
@@ -569,6 +558,16 @@
                 </div>
 
                 <dl class="mt-3 grid gap-2.5 border-t pt-3 text-xs">
+                    <div class="flex flex-col gap-0.5">
+                        <dt class="text-muted-foreground">Serial / Kode</dt>
+                        <dd
+                            class="font-mono font-medium [overflow-wrap:anywhere]"
+                        >
+                            SN: {row.barang_serial ?? "-"}
+                            <br />
+                            Kode: {row.barang_kode ?? "-"}
+                        </dd>
+                    </div>
                     <div class="flex flex-col gap-0.5">
                         <dt class="text-muted-foreground">Hilang di</dt>
                         <dd class="font-medium [overflow-wrap:anywhere]">
@@ -579,28 +578,6 @@
                         <dt class="text-muted-foreground">Tanggal Hilang</dt>
                         <dd class="font-medium">
                             {fmtDate(row.tanggal_hilang)}
-                        </dd>
-                    </div>
-                    <div class="flex flex-col gap-0.5">
-                        <dt class="text-muted-foreground">Lokasi</dt>
-                        <dd class="font-medium [overflow-wrap:anywhere]">
-                            {row.lokasi ?? "-"}
-                        </dd>
-                    </div>
-                    {#if row.kronologi}
-                        <div class="flex flex-col gap-0.5">
-                            <dt class="text-muted-foreground">Kronologi</dt>
-                            <dd class="font-medium [overflow-wrap:anywhere]">
-                                {row.kronologi}
-                            </dd>
-                        </div>
-                    {/if}
-                    <div class="flex flex-col gap-0.5">
-                        <dt class="text-muted-foreground">No. Surat</dt>
-                        <dd
-                            class="font-mono font-medium [overflow-wrap:anywhere]"
-                        >
-                            {row.nomor_surat ?? "-"}
                         </dd>
                     </div>
                 </dl>
@@ -622,3 +599,5 @@
     row={temukanTarget}
     {kondisiOptions}
 />
+
+<PerangkatHilangDetailDialog bind:open={detailOpen} row={detailTarget} />
