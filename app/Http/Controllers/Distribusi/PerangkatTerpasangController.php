@@ -9,6 +9,7 @@ use App\Http\Requests\Distribusi\TerpasangHapusRequest;
 use App\Http\Requests\Distribusi\TerpasangKondisiRequest;
 use App\Http\Requests\Distribusi\TerpasangUpdateRequest;
 use App\Models\Barang;
+use App\Models\BarangHilang;
 use App\Models\Bast;
 use App\Models\DistribusiBarang;
 use App\Models\KategoriBarang;
@@ -120,6 +121,15 @@ class PerangkatTerpasangController extends Controller
             ->groupBy('bast_serah_id')
             ->pluck('jumlah', 'bast_serah_id');
 
+        // Lost devices still on a draft/terunggah kehilangan letter (they stay in this list until the
+        // letter is Selesai): load the open loss row with its letter, and how many devices each letter has.
+        $paginator->getCollection()->load('barang.hilangAktif.bast:id,nomor_bast,nomor_sementara,file_path');
+        $jumlahHilang = BarangHilang::query()
+            ->whereIn('bast_id', $paginator->getCollection()->map(fn (DistribusiBarang $s) => $s->barang->hilangAktif?->bast_id)->filter()->unique())
+            ->selectRaw('bast_id, count(*) as jumlah')
+            ->groupBy('bast_id')
+            ->pluck('jumlah', 'bast_id');
+
         return Inertia::render('distribusi/PerangkatTerpasang', [
             'stays' => [
                 'data' => $paginator->getCollection()->map(fn (DistribusiBarang $s) => [
@@ -146,9 +156,20 @@ class PerangkatTerpasangController extends Controller
                     'status' => $s->bastSerah->statusDasar()->value,
                     // Delete only while the BAST is a draft or terunggah. Kondisi can change in any status.
                     'bisa_dihapus' => $s->bastSerah->bisaDihapus(),
-                    // Pulling back needs a finished penyerahan BAST.
-                    // 'bisa_ditarik' => $s->bastSerah->status() === StatusBast::Selesai,
-                    'bisa_ditarik' => $s->bastSerah->sudahSelesai(),
+                    // Pulling back or reporting a loss needs a finished penyerahan BAST and a device that is not lost.
+                    'bisa_ditarik' => $s->bastSerah->sudahSelesai() && $s->barang->hilangAktif === null,
+                    'bisa_dilaporkan_hilang' => $s->bastSerah->sudahSelesai()
+                        && $s->barang->hilangAktif === null
+                        && $s->barang->kondisi->kondisi !== Kondisi::HILANG,
+                    // Set while the device is lost on a kehilangan letter that is not Selesai yet: its data is
+                    // locked and only "Ditemukan" applies. nomor_surat is null while the number is not filled in.
+                    'hilang' => $s->barang->hilangAktif ? [
+                        'id' => $s->barang->hilangAktif->id,
+                        'kondisi_sebelum_id' => $s->barang->hilangAktif->kondisi_sebelum_id,
+                        'nomor_surat' => $s->barang->hilangAktif->bast?->nomor_sementara ? null : $s->barang->hilangAktif->bast?->nomor_bast,
+                        'surat_ada_berkas' => $s->barang->hilangAktif->bast?->file_path !== null,
+                        'jumlah_item_surat' => (int) ($jumlahHilang[$s->barang->hilangAktif->bast_id] ?? 1),
+                    ] : null,
                     'bast_ada_berkas' => $s->bastSerah->file_path !== null,
                     'jumlah_item_bast' => (int) ($jumlahItem[$s->bast_serah_id] ?? 1),
                 ])->values(),
@@ -263,6 +284,7 @@ class PerangkatTerpasangController extends Controller
             ->aktif()
             ->where('perangkat_daerah_id', $stay->perangkat_daerah_id)
             ->whereHas('bastSerah', fn ($q) => $q->whereNotNull('closed_at'))
+            ->whereDoesntHave('barang.hilangAktif')
             ->with([
                 'barang' => fn ($q) => $q->withTrashed()->with('kondisi:id,kondisi'),
                 'bastSerah:id,nomor_bast',

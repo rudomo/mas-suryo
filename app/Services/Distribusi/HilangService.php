@@ -16,6 +16,7 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Support\Collection;
 
 /**
  * Perangkat hilang.
@@ -102,60 +103,7 @@ class HilangService
                 $this->nomorSurat->pastikanBelumDipakai($nomor);
             }
 
-            // Urutan kunci: BAST penyerahan, lalu stay, lalu barang.
-            $bastIds = DistribusiBarang::query()
-                ->whereIn('id', $stayIds)
-                ->pluck('bast_serah_id')
-                ->unique()
-                ->sort()
-                ->values();
-
-            $basts = Bast::query()->whereIn('id', $bastIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            $stays = DistribusiBarang::query()->whereIn('id', $stayIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-
-            if ($stays->count() !== $stayIds->count()) {
-                throw new DistribusiException('Ada perangkat yang tidak ditemukan.');
-            }
-
-            $barangs = Barang::withTrashed()
-                ->whereIn('id', $stays->pluck('barang_id'))
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
-
-            $kondisiHilang = $this->kondisiHilang();
-            $sudahHilang = BarangHilang::query()
-                ->whereIn('barang_id', $barangs->keys())
-                ->where('aktif', 1)
-                ->pluck('barang_id')
-                ->all();
-
-            $masalah = [];
-
-            foreach ($stays as $stay) {
-                $barang = $barangs[$stay->barang_id] ?? null;
-                $nama = $this->namaBarang($barang, (int) $stay->barang_id);
-                $bastSerah = $basts[$stay->bast_serah_id];
-
-                if (! $barang) {
-                    $masalah[] = "{$nama} tidak ditemukan.";
-                } elseif (! $stay->isAktif()) {
-                    $masalah[] = "{$nama} tidak lagi terpasang.";
-                } elseif ((int) $stay->perangkat_daerah_id !== (int) $pd->id) {
-                    $masalah[] = "{$nama} tidak terpasang di {$pd->nama}.";
-                } elseif (! $bastSerah->sudahSelesai()) {
-                    $masalah[] = "{$nama}: BAST penyerahan {$bastSerah->nomor_bast} belum selesai.";
-                } elseif ((int) $barang->kondisi_id === (int) $kondisiHilang->id || in_array($barang->id, $sudahHilang, true)) {
-                    $masalah[] = "{$nama} sudah dilaporkan hilang.";
-                } elseif ($kejadian['tanggal_hilang'] < $stay->tanggal_serah->toDateString()) {
-                    $masalah[] = "{$nama}: tanggal kejadian tidak boleh sebelum tanggal serah ({$stay->tanggal_serah->format('d-m-Y')}).";
-                }
-            }
-
-            if ($masalah !== []) {
-                throw new DistribusiException(implode("\n", $masalah));
-            }
+            [$stays, $barangs] = $this->kunciPerangkat($stayIds, $pd, $kejadian['tanggal_hilang']);
 
             $catatan = $this->bersihkan($data['catatan'] ?? null);
 
@@ -176,39 +124,189 @@ class HilangService
                 'perangkat_daerah_nama' => $pd->nama,
             ]);
 
-            foreach ($stays as $stay) {
-                $barang = $barangs[$stay->barang_id];
-                $kondisiLama = (int) $barang->kondisi_id;
-
-                $barang->update(['kondisi_id' => $kondisiHilang->id]);
-
-                RiwayatKondisi::create([
-                    'barang_id' => $barang->id,
-                    'perangkat_daerah_id' => $stay->perangkat_daerah_id,
-                    'user_id' => $petugas->id,
-                    'kondisi_sebelum_id' => $kondisiLama,
-                    'kondisi_sesudah_id' => $kondisiHilang->id,
-                    'tanggal_perubahan' => now(),
-                    'distribusi_barang_id' => $stay->id,
-                    'catatan' => self::CATATAN_LAPOR,
-                ]);
-
-                BarangHilang::create([
-                    'barang_id' => $barang->id,
-                    'bast_id' => $bast->id,
-                    'distribusi_barang_id' => $stay->id,
-                    'perangkat_daerah_id' => $stay->perangkat_daerah_id,
-                    'kondisi_sebelum_id' => $kondisiLama,
-                    'tanggal_hilang' => $kejadian['tanggal_hilang'],
-                    'lokasi' => $this->salinLokasi($stay->lokasi_penempatan),
-                    'kronologi' => $kejadian['kronologi'],
-                    'dicatat_by' => $petugas->id,
-                    'aktif' => 1,
-                ]);
-            }
+            $this->catatHilang($petugas, $bast, $stays, $barangs, $kejadian);
 
             return $bast;
         });
+    }
+
+    /**
+     * Menambahkan perangkat ke surat kehilangan yang masih DRAFT (belum ada berkas) milik perangkat
+     * daerah yang sama. Perangkat yang ditambahkan memakai tanggal kehilangan, tanggal surat, tempat
+     * dan PIC surat itu; hanya kronologi (opsional) yang diisi per laporan. Surat yang sudah
+     * terunggah atau selesai tidak pernah diubah diam-diam: buat surat baru.
+     *
+     * Kunci $data: stay_ids, kronologi (opsional).
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws DistribusiException
+     */
+    public function tambahkan(User $petugas, int $suratId, array $data): Bast
+    {
+        return DB::transaction(function () use ($petugas, $suratId, $data): Bast {
+            $stayIds = collect($data['stay_ids'] ?? [])
+                ->map(fn ($id): int => (int) $id)
+                ->filter(fn (int $id): bool => $id > 0)
+                ->unique()
+                ->sort()
+                ->values();
+
+            if ($stayIds->isEmpty()) {
+                throw new DistribusiException('Pilih minimal satu perangkat.');
+            }
+
+            $bast = Bast::query()->lockForUpdate()->find($suratId);
+
+            if (! $bast || $bast->tipe !== TipeBast::Kehilangan) {
+                throw new DistribusiException('Surat kehilangan tidak ditemukan.');
+            }
+
+            if ($bast->sudahSelesai() || $bast->file_path !== null) {
+                throw new DistribusiException('Perangkat hanya dapat ditambahkan ke surat kehilangan yang masih draft (belum ada berkas). Buat surat baru untuk perangkat ini.');
+            }
+
+            $pd = PerangkatDaerah::query()->find($bast->perangkat_daerah_id);
+
+            if (! $pd) {
+                throw new DistribusiException('Perangkat daerah tidak ditemukan.');
+            }
+
+            $tanggalHilang = $bast->hilangs()->min('tanggal_hilang');
+
+            if ($tanggalHilang === null) {
+                throw new DistribusiException('Surat kehilangan ini tidak memiliki perangkat.');
+            }
+
+            $kejadian = [
+                'tanggal_hilang' => Carbon::parse($tanggalHilang)->toDateString(),
+                'kronologi' => $this->bersihkan($data['kronologi'] ?? null),
+            ];
+
+            [$stays, $barangs] = $this->kunciPerangkat(
+                $stayIds,
+                $pd,
+                $kejadian['tanggal_hilang'],
+                'Buat surat kehilangan baru untuk perangkat ini.',
+            );
+
+            $this->catatHilang($petugas, $bast, $stays, $barangs, $kejadian);
+
+            return $bast;
+        });
+    }
+
+    /**
+     * Mengunci dan memeriksa perangkat yang akan dilaporkan hilang: stay terbuka di perangkat daerah
+     * ini, BAST penyerahannya sudah selesai, belum Hilang, dan tanggal kejadian tidak sebelum tanggal
+     * serah. Urutan kunci: BAST penyerahan, lalu stay, lalu barang.
+     *
+     * @param  Collection<int, int>  $stayIds
+     * @return array{0: Collection<int, DistribusiBarang>, 1: Collection<int, Barang>}
+     *
+     * @throws DistribusiException
+     */
+    private function kunciPerangkat(Collection $stayIds, PerangkatDaerah $pd, string $tanggalHilang, string $saran = ''): array
+    {
+        $bastIds = DistribusiBarang::query()
+            ->whereIn('id', $stayIds)
+            ->pluck('bast_serah_id')
+            ->unique()
+            ->sort()
+            ->values();
+
+        $basts = Bast::query()->whereIn('id', $bastIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $stays = DistribusiBarang::query()->whereIn('id', $stayIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+        if ($stays->count() !== $stayIds->count()) {
+            throw new DistribusiException('Ada perangkat yang tidak ditemukan.');
+        }
+
+        $barangs = Barang::withTrashed()
+            ->whereIn('id', $stays->pluck('barang_id'))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        $kondisiHilang = $this->kondisiHilang();
+        $sudahHilang = BarangHilang::query()
+            ->whereIn('barang_id', $barangs->keys())
+            ->where('aktif', 1)
+            ->pluck('barang_id')
+            ->all();
+
+        $masalah = [];
+
+        foreach ($stays as $stay) {
+            $barang = $barangs[$stay->barang_id] ?? null;
+            $nama = $this->namaBarang($barang, (int) $stay->barang_id);
+            $bastSerah = $basts[$stay->bast_serah_id];
+
+            if (! $barang) {
+                $masalah[] = "{$nama} tidak ditemukan.";
+            } elseif (! $stay->isAktif()) {
+                $masalah[] = "{$nama} tidak lagi terpasang.";
+            } elseif ((int) $stay->perangkat_daerah_id !== (int) $pd->id) {
+                $masalah[] = "{$nama} tidak terpasang di {$pd->nama}.";
+            } elseif (! $bastSerah->sudahSelesai()) {
+                $masalah[] = "{$nama}: BAST penyerahan {$bastSerah->nomor_bast} belum selesai.";
+            } elseif ((int) $barang->kondisi_id === (int) $kondisiHilang->id || in_array($barang->id, $sudahHilang, true)) {
+                $masalah[] = "{$nama} sudah dilaporkan hilang.";
+            } elseif ($tanggalHilang < $stay->tanggal_serah->toDateString()) {
+                $masalah[] = trim("{$nama}: tanggal kejadian tidak boleh sebelum tanggal serah ({$stay->tanggal_serah->format('d-m-Y')}). {$saran}");
+            }
+        }
+
+        if ($masalah !== []) {
+            throw new DistribusiException(implode("\n", $masalah));
+        }
+
+        return [$stays, $barangs];
+    }
+
+    /**
+     * Mencatat hilang: kondisi perangkat jadi Hilang (stay tetap terbuka), satu baris riwayat dan satu
+     * baris barang_hilangs per perangkat. Lokasi disalin dari Lokasi Instalasi stay.
+     *
+     * @param  Collection<int, DistribusiBarang>  $stays
+     * @param  Collection<int, Barang>  $barangs
+     * @param  array{tanggal_hilang: string, kronologi: ?string}  $kejadian
+     */
+    private function catatHilang(User $petugas, Bast $bast, Collection $stays, Collection $barangs, array $kejadian): void
+    {
+        $kondisiHilang = $this->kondisiHilang();
+
+        foreach ($stays as $stay) {
+            $barang = $barangs[$stay->barang_id];
+            $kondisiLama = (int) $barang->kondisi_id;
+
+            $barang->update(['kondisi_id' => $kondisiHilang->id]);
+
+            RiwayatKondisi::create([
+                'barang_id' => $barang->id,
+                'perangkat_daerah_id' => $stay->perangkat_daerah_id,
+                'user_id' => $petugas->id,
+                'kondisi_sebelum_id' => $kondisiLama,
+                'kondisi_sesudah_id' => $kondisiHilang->id,
+                'tanggal_perubahan' => now(),
+                'distribusi_barang_id' => $stay->id,
+                'catatan' => self::CATATAN_LAPOR,
+            ]);
+
+            BarangHilang::create([
+                'barang_id' => $barang->id,
+                'bast_id' => $bast->id,
+                'distribusi_barang_id' => $stay->id,
+                'perangkat_daerah_id' => $stay->perangkat_daerah_id,
+                'kondisi_sebelum_id' => $kondisiLama,
+                'tanggal_hilang' => $kejadian['tanggal_hilang'],
+                'lokasi' => $this->salinLokasi($stay->lokasi_penempatan),
+                'kronologi' => $kejadian['kronologi'],
+                'dicatat_by' => $petugas->id,
+                'aktif' => 1,
+            ]);
+        }
     }
 
     /**

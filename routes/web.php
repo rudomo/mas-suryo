@@ -18,6 +18,7 @@ use App\Http\Controllers\Distribusi\PerangkatTerpasangController;
 use App\Http\Controllers\Distribusi\BastController;
 use App\Http\Controllers\Distribusi\BastFileController;
 use App\Http\Controllers\Distribusi\PenarikanController;
+use App\Http\Controllers\Distribusi\HilangController;
 
 Route::inertia('/', 'Welcome')->name('home');
 
@@ -137,6 +138,15 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::get('perangkat-terpasang/{stay}/tarik-data', [PerangkatTerpasangController::class, 'tarikData'])
             ->middleware('permission:distribusi.create')
             ->name('terpasang.tarik_data');
+        Route::get('perangkat-terpasang/{stay}/hilang-data', [HilangController::class, 'data'])
+            ->middleware('permission:hilang.record')
+            ->name('terpasang.hilang_data');
+        Route::post('hilang', [HilangController::class, 'store'])
+            ->middleware('permission:hilang.record')
+            ->name('hilang.store');
+        Route::post('hilang/{hilang}/ditemukan', [HilangController::class, 'ditemukan'])
+            ->middleware('permission:hilang.record')
+            ->name('hilang.ditemukan');
         Route::post('penarikan', [PenarikanController::class, 'store'])
             ->middleware('permission:distribusi.create')
             ->name('penarikan.store');
