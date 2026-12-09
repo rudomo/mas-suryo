@@ -19,6 +19,7 @@ use App\Http\Controllers\Distribusi\BastController;
 use App\Http\Controllers\Distribusi\BastFileController;
 use App\Http\Controllers\Distribusi\PenarikanController;
 use App\Http\Controllers\Distribusi\HilangController;
+use App\Http\Controllers\Log\PerangkatHilangController;
 
 Route::inertia('/', 'Welcome')->name('home');
 
@@ -192,6 +193,12 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::get('habis-pakai', [StokMutasiController::class, 'index'])
             ->middleware('permission:habis_pakai.view')
             ->name('stok_mutasi.index');
+        Route::get('perangkat-hilang', [PerangkatHilangController::class, 'index'])
+            ->middleware('permission:hilang.view')
+            ->name('perangkat_hilang.index');
+        Route::post('perangkat-hilang/{hilang}/ditemukan', [PerangkatHilangController::class, 'ditemukan'])
+            ->middleware('permission:hilang.update')
+            ->name('perangkat_hilang.ditemukan');
     });
     // -------------------------------------- Perangkat Daerah
     Route::prefix('perangkat-daerah')->name('perangkat_daerah.')->group(function () {
