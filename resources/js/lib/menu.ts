@@ -8,6 +8,7 @@ import InOut from "@lucide/svelte/icons/arrow-left-right";
 import Warehouse from "@lucide/svelte/icons/warehouse";
 import ClipboardCheck from "@lucide/svelte/icons/clipboard-check";
 import Printer from "@lucide/svelte/icons/printer";
+import PackageX from "@lucide/svelte/icons/package-x";
 import { dashboard } from "@/routes";
 import { index as kategoriIndex } from "@/routes/master/kategori";
 import type { NavEntry } from "@/types";
@@ -21,6 +22,7 @@ import { index as picIndex } from "@/routes/perangkat_daerah/pic";
 import { index as picInviteIndex } from "@/routes/perangkat_daerah/pic_invite";
 import { index as terpasangIndex } from "@/routes/distribusi/terpasang";
 import { index as bastIndex } from "@/routes/distribusi/bast";
+import { index as perangkatHilangIndex } from "@/routes/log/perangkat_hilang";
 
 /**
  * Sidebar structure. A group is hidden automatically when none of its items
@@ -60,6 +62,7 @@ export const navigation: NavEntry[] = [
         items: [
             // { title: "Log Kondisi Perangkat", href: ..., permission: "riwayat_kondisi.view" },
            { title: "Habis Pakai", href: stokMutasiIndex(), permission: "habis_pakai.view" },
+           { title: "Barang Hilang", href: perangkatHilangIndex(), icon: PackageX, permission: "hilang.view" },
         ],
     },
     {
