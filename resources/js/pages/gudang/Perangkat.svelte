@@ -64,6 +64,8 @@
     import CreatableCombobox from "@/components/CreatableCombobox.svelte";
     import KodeInput from "@/components/KodeInput.svelte";
     import ScanButton from "@/components/ScanButton.svelte";
+    import GudangHilangDialog from "@/components/GudangHilangDialog.svelte";
+    import PackageX from "@lucide/svelte/icons/package-x";
 
     type SortKey = "nama" | "serial" | "lokasi" | "kondisi" | "tahun";
     type Row = {
@@ -113,7 +115,11 @@
     const canCreate = $derived(can("barang.create"));
     const canUpdate = $derived(can("barang.update"));
     const canDelete = $derived(can("barang.delete"));
-    const hasRowActions = $derived(canUpdate || canDelete);
+    const canHilang = $derived(can("hilang.record"));
+    const hasRowActions = $derived(canUpdate || canHilang || canDelete);
+
+    let hilangOpen = $state(false);
+    let hilangTarget = $state<Row | null>(null);
 
     /* ---------- list: everything is done on the server, the URL holds the state ---------- */
     let search = $state(filters.q);
@@ -290,6 +296,18 @@
                     Edit
                 </DropdownMenuItem>
             {/if}
+            {#if canHilang}
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    onSelect={() => {
+                        hilangTarget = row;
+                        hilangOpen = true;
+                    }}
+                >
+                    <PackageX />
+                    Hilang
+                </DropdownMenuItem>
+            {/if}
             {#if canDelete}
                 <DropdownMenuItem
                     variant="destructive"
@@ -304,6 +322,8 @@
         </DropdownMenuContent>
     </DropdownMenu>
 {/snippet}
+
+<GudangHilangDialog bind:open={hilangOpen} barang={hilangTarget} />
 
 {#snippet sortLabel(label: string, key: SortKey)}
     <button

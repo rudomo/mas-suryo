@@ -53,13 +53,17 @@
     import { index as bastIndex } from "@/routes/distribusi/bast";
     import { can } from "@/lib/can";
     import Tarik from "@lucide/svelte/icons/corner-up-left";
+    import PackageCheck from "@lucide/svelte/icons/package-check";
+    import PackageX from "@lucide/svelte/icons/package-x";
     import Pencil from "@lucide/svelte/icons/pencil";
     import RefreshCw from "@lucide/svelte/icons/refresh-cw";
     import Trash2 from "@lucide/svelte/icons/trash-2";
     import TerpasangEditDialog from "@/components/TerpasangEditDialog.svelte";
     import TerpasangHapusDialog from "@/components/TerpasangHapusDialog.svelte";
+    import TerpasangHilangDialog from "@/components/TerpasangHilangDialog.svelte";
     import TerpasangKondisiDialog from "@/components/TerpasangKondisiDialog.svelte";
     import TerpasangTarikDialog from "@/components/TerpasangTarikDialog.svelte";
+    import TerpasangTemukanDialog from "@/components/TerpasangTemukanDialog.svelte";
 
     type SortKey = "nama" | "pd" | "pic" | "kondisi" | "tanggal";
     type Stay = {
@@ -88,6 +92,15 @@
         bisa_dihapus: boolean;
         bisa_ditarik: boolean;
         jumlah_item_bast: number;
+        bisa_dilaporkan_hilang: boolean;
+        // Set while the device is lost on a kehilangan letter that is not Selesai yet.
+        hilang: {
+            id: number;
+            kondisi_sebelum_id: number;
+            nomor_surat: string | null;
+            surat_ada_berkas: boolean;
+            jumlah_item_surat: number;
+        } | null;
     };
     type KategoriOption = { id: number; nama: string; icon: string | null };
     type KondisiOption = { id: number; kondisi: string };
@@ -129,13 +142,14 @@
     );
     let pasangOpen = $state(false);
 
-    // Row actions: "Lihat BAST", "Edit", "Ubah Kondisi", "Tarik" and "Hapus".
+    // Row actions: "Lihat BAST", "Edit", "Ubah Kondisi", "Tarik", "Hilang" / "Ditemukan" and "Hapus".
     const canViewBast = $derived(can("bast.view"));
     const canUpdate = $derived(can("distribusi.update"));
     const canTarik = $derived(can("distribusi.create"));
     const canDelete = $derived(can("distribusi.delete"));
+    const canHilang = $derived(can("hilang.record"));
     const hasRowActions = $derived(
-        canViewBast || canUpdate || canTarik || canDelete,
+        canViewBast || canUpdate || canTarik || canHilang || canDelete,
     );
 
     let editOpen = $state(false);
@@ -146,6 +160,10 @@
     let tarikTarget = $state<Stay | null>(null);
     let hapusOpen = $state(false);
     let hapusTarget = $state<Stay | null>(null);
+    let hilangOpen = $state(false);
+    let hilangTarget = $state<Stay | null>(null);
+    let temukanOpen = $state(false);
+    let temukanTarget = $state<Stay | null>(null);
 
     /* ---------- list: everything is done on the server, the URL holds the state ---------- */
     let search = $state(filters.q);
@@ -291,26 +309,43 @@
                     Lihat BAST
                 </DropdownMenuItem>
             {/if}
+            <!-- ------------------------------------- -->
             {#if canUpdate}
                 <DropdownMenuItem
                     class="gap-2.5 rounded-lg px-3 py-2"
+                    disabled={row.hilang !== null}
                     onSelect={() => {
                         editTarget = row;
                         editOpen = true;
                     }}
                 >
                     <Pencil />
-                    Edit
+                    <span class="flex flex-col">
+                        Edit
+                        {#if row.hilang}
+                            <span class="text-xs text-muted-foreground">
+                                Dilaporkan hilang
+                            </span>
+                        {/if}
+                    </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                     class="gap-2.5 rounded-lg px-3 py-2"
+                    disabled={row.hilang !== null}
                     onSelect={() => {
                         kondisiTarget = row;
                         kondisiOpen = true;
                     }}
                 >
                     <RefreshCw />
-                    Ubah Kondisi
+                    <span class="flex flex-col">
+                        Ubah Kondisi
+                        {#if row.hilang}
+                            <span class="text-xs text-muted-foreground">
+                                Dilaporkan hilang
+                            </span>
+                        {/if}
+                    </span>
                 </DropdownMenuItem>
             {/if}
             {#if canTarik}
@@ -327,11 +362,46 @@
                         Tarik
                         {#if !row.bisa_ditarik}
                             <span class="text-xs text-muted-foreground">
-                                BAST penyerahan belum selesai
+                                {row.hilang
+                                    ? "Dilaporkan hilang"
+                                    : "BAST penyerahan belum selesai"}
                             </span>
                         {/if}
                     </span>
                 </DropdownMenuItem>
+            {/if}
+            {#if canHilang}
+                {#if row.hilang}
+                    <DropdownMenuItem
+                        class="gap-2.5 rounded-lg px-3 py-2"
+                        onSelect={() => {
+                            temukanTarget = row;
+                            temukanOpen = true;
+                        }}
+                    >
+                        <PackageCheck />
+                        Ditemukan
+                    </DropdownMenuItem>
+                {:else}
+                    <DropdownMenuItem
+                        class="gap-2.5 rounded-lg px-3 py-2"
+                        disabled={!row.bisa_dilaporkan_hilang}
+                        onSelect={() => {
+                            hilangTarget = row;
+                            hilangOpen = true;
+                        }}
+                    >
+                        <PackageX />
+                        <span class="flex flex-col">
+                            Hilang
+                            {#if !row.bisa_dilaporkan_hilang}
+                                <span class="text-xs text-muted-foreground">
+                                    BAST penyerahan belum selesai
+                                </span>
+                            {/if}
+                        </span>
+                    </DropdownMenuItem>
+                {/if}
             {/if}
             {#if canDelete}
                 <DropdownMenuItem
@@ -359,6 +429,12 @@
 />
 <TerpasangTarikDialog bind:open={tarikOpen} stay={tarikTarget} />
 <TerpasangHapusDialog bind:open={hapusOpen} stay={hapusTarget} />
+<TerpasangHilangDialog bind:open={hilangOpen} stay={hilangTarget} />
+<TerpasangTemukanDialog
+    bind:open={temukanOpen}
+    stay={temukanTarget}
+    {kondisiOptions}
+/>
 
 {#snippet sortLabel(label: string, key: SortKey)}
     <button
