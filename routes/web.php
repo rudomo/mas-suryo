@@ -102,6 +102,9 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::delete('perangkat/{barang}', [PerangkatController::class, 'destroy'])
             ->middleware('permission:barang.delete')
             ->name('perangkat.destroy');
+        Route::post('perangkat/{barang}/hilang', [PerangkatController::class, 'hilang'])
+            ->middleware('permission:hilang.record')
+            ->name('perangkat.hilang');
         Route::get('habis-pakai', [HabisPakaiController::class, 'index'])
             ->middleware('permission:habis_pakai.view')
             ->name('habis_pakai.index');

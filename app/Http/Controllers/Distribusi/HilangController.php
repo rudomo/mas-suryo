@@ -2,14 +2,12 @@
 
 namespace App\Http\Controllers\Distribusi;
 
-use App\Enums\TipeBast;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Distribusi\HilangRequest;
 use App\Http\Requests\Distribusi\TemukanHilangRequest;
 use App\Models\BarangHilang;
 use App\Models\Bast;
 use App\Models\DistribusiBarang;
-use App\Models\Kondisi;
 use App\Models\PerangkatDaerah;
 use App\Models\Pic;
 use App\Services\Distribusi\DistribusiException;
@@ -20,16 +18,17 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 /**
- * Perangkat hilang di perangkat daerah (dari Perangkat Terpasang). Surat kehilangan dibuat di sini;
- * siklus hidup suratnya (ubah, hapus, unggah, selesai) lewat controller BAST.
+ * Perangkat hilang di perangkat daerah (dari Perangkat Terpasang). Satu surat kehilangan untuk satu
+ * perangkat dibuat di sini; siklus hidup suratnya (ubah, hapus, unggah, selesai) lewat controller BAST.
  */
 class HilangController extends Controller
 {
     /**
-     * Data untuk dialog Hilang: perangkat daerah, PIC, perangkat yang bisa dilaporkan hilang,
-     * dan surat kehilangan draft milik perangkat daerah itu (untuk "Tambahkan ke surat").
+     * Data untuk dialog Hilang: perangkat, perangkat daerah, tempat ttd dan PIC yang akan dipakai
+     * surat (semuanya dari BAST penyerahan, hanya ditampilkan). 'pics' berisi pilihan hanya bila PIC
+     * asal sudah tidak aktif dan ada beberapa PIC aktif; selain itu kosong.
      */
-    public function data(DistribusiBarang $stay): JsonResponse
+    public function data(DistribusiBarang $stay, HilangService $hilang): JsonResponse
     {
         $stay->loadMissing(['bastSerah', 'barang' => fn ($q) => $q->withTrashed()]);
 
@@ -49,94 +48,64 @@ class HilangController extends Controller
 
         $pd = PerangkatDaerah::query()->withTrashed()->find($stay->perangkat_daerah_id);
 
-        // Active PICs of this perangkat daerah (soft-deleted ones are not found).
-        $pics = Pic::query()
-            ->where('perangkat_daerah_id', $stay->perangkat_daerah_id)
-            ->with('user:id,name,nip,jabatan')
-            ->get(['id', 'perangkat_daerah_id', 'user_id', 'nip', 'jabatan'])
-            ->sortBy(fn (Pic $p) => $p->user->name)
-            ->values();
+        if (blank($pd?->kode_surat)) {
+            return response()->json([
+                'message' => 'Kode surat '.($pd?->nama ?? 'perangkat daerah ini').' belum diisi. Isi dulu di Data Perangkat Daerah.',
+            ], 422);
+        }
 
-        // Default: the PIC on the original penyerahan BAST if still active, else the only PIC there is.
-        $picAsal = $stay->bastSerah->pic_id;
-        $picDefault = $pics->contains('id', $picAsal)
-            ? $picAsal
-            : ($pics->count() === 1 ? $pics->first()->id : null);
+        ['default' => $pic, 'pics' => $pics] = $hilang->picUntukStay($stay);
 
-        $hilangId = Kondisi::query()->where('kondisi', Kondisi::HILANG)->value('id');
+        if ($pics->isEmpty()) {
+            return response()->json([
+                'message' => $pd->nama.' belum memiliki PIC aktif, sehingga surat kehilangan belum dapat dibuat.',
+            ], 422);
+        }
 
-        // Devices of this perangkat daerah that can still be reported (finished penyerahan, not Hilang).
-        $perangkat = DistribusiBarang::query()
-            ->aktif()
-            ->where('perangkat_daerah_id', $stay->perangkat_daerah_id)
-            ->whereHas('bastSerah', fn ($q) => $q->whereNotNull('closed_at'))
-            ->whereHas('barang', fn ($q) => $q->where('kondisi_id', '!=', $hilangId))
-            ->whereDoesntHave('barang.hilangAktif')
-            ->with(['barang' => fn ($q) => $q->withTrashed()])
-            ->get()
-            ->sortBy(fn (DistribusiBarang $s) => $s->barang->nama)
-            ->values();
-
-        // Draft letters (no file yet) of this perangkat daerah; devices can be added to them.
-        $surat = Bast::query()
-            ->where('tipe', TipeBast::Kehilangan)
-            ->where('perangkat_daerah_id', $stay->perangkat_daerah_id)
-            ->whereNull('closed_at')
-            ->whereNull('file_path')
-            ->withCount('hilangs')
-            ->withMin('hilangs', 'tanggal_hilang')
-            ->orderBy('id')
-            ->get();
+        $tampil = fn (Pic $p): array => [
+            'id' => $p->id,
+            'nama' => $p->user->name,
+            'nip' => $p->nip ?: $p->user->nip,
+            'jabatan' => $p->jabatan ?: $p->user->jabatan,
+        ];
 
         return response()->json([
             'stay_id' => $stay->id,
             'perangkat_daerah_id' => $stay->perangkat_daerah_id,
-            'perangkat_daerah_nama' => $pd?->nama ?? '-',
-            'kode_surat' => $pd?->kode_surat,
-            'pic_id' => $picDefault,
-            'pics' => $pics->map(fn (Pic $p) => [
-                'id' => $p->id,
-                'nama' => $p->user->name,
-                'nip' => $p->nip ?: $p->user->nip,
-                'jabatan' => $p->jabatan ?: $p->user->jabatan,
-            ])->values(),
-            'perangkat' => $perangkat->map(fn (DistribusiBarang $s) => [
-                'stay_id' => $s->id,
-                'nama' => $s->barang->nama,
-                'kode' => $s->barang->kode,
-                'serial' => $s->barang->serial,
-                'lokasi_penempatan' => $s->lokasi_penempatan,
-                'tanggal_serah' => $s->tanggal_serah?->toDateString(),
-            ])->values(),
-            'surat' => $surat->map(fn (Bast $b) => [
-                'id' => $b->id,
-                // null while the number is not filled in yet ("Belum bernomor").
-                'nomor_bast' => $b->nomor_sementara ? null : $b->nomor_bast,
-                'tanggal' => $b->tanggal?->toDateString(),
-                'tanggal_hilang' => $b->hilangs_min_tanggal_hilang,
-                'jumlah_perangkat' => (int) $b->hilangs_count,
-            ])->values(),
+            'perangkat_daerah_nama' => $pd->nama,
+            'kode_surat' => $pd->kode_surat,
+            'tempat' => $stay->bastSerah->tempat,
+            'perangkat' => [
+                'nama' => $stay->barang->nama,
+                'kode' => $stay->barang->kode,
+                'serial' => $stay->barang->serial,
+                'lokasi_penempatan' => $stay->lokasi_penempatan,
+                'tanggal_serah' => $stay->tanggal_serah?->toDateString(),
+            ],
+            'pic' => $pic ? $tampil($pic) : null,
+            'pics' => $pic ? [] : $pics->map($tampil)->values(),
         ]);
     }
 
-    /** Membuat surat kehilangan baru, atau menambahkan perangkat ke surat draft (surat_id terisi). */
+    /** Membuat surat kehilangan (draft) untuk satu perangkat terpasang. */
     public function store(HilangRequest $request, HilangService $hilang): RedirectResponse
     {
         try {
-            if ($request->filled('surat_id')) {
-                $bast = $hilang->tambahkan($request->user(), $request->integer('surat_id'), $request->dataForService());
-                $pesan = 'Perangkat ditambahkan ke surat kehilangan '.($bast->nomor_sementara ? '(belum bernomor)' : $bast->nomor_bast).'.';
-            } else {
-                $bast = $hilang->laporPd($request->user(), $request->dataForService());
-                $pesan = 'Kehilangan dicatat sebagai draft surat kehilangan'
-                    .($bast->nomor_sementara ? ' (belum bernomor).' : ' '.$bast->nomor_bast.'.');
-            }
+            $bast = $hilang->laporPerangkat(
+                $request->user(),
+                $request->integer('stay_id'),
+                $request->dataForService(),
+            );
         } catch (DistribusiException $e) {
             // Several problems stay in one string joined with "\n" (whitespace-pre-line).
             throw ValidationException::withMessages(['hilang' => $e->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $pesan]);
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Kehilangan dicatat sebagai draft surat kehilangan'
+                .($bast->nomor_sementara ? ' (belum bernomor).' : ' '.$bast->nomor_bast.'.'),
+        ]);
 
         return back();
     }

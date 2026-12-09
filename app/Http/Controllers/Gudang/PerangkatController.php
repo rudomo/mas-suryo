@@ -3,14 +3,18 @@
 namespace App\Http\Controllers\Gudang;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Distribusi\HilangGudangRequest;
 use App\Http\Requests\Gudang\PerangkatRequest;
 use App\Models\Barang;
 use App\Models\KategoriBarang;
 use App\Models\Kondisi;
 use App\Models\RiwayatKondisi;
+use App\Services\Distribusi\DistribusiException;
+use App\Services\Distribusi\HilangService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,10 +38,14 @@ class PerangkatController extends Controller
         $kondisi = $request->integer('kondisi') ?: null;
         $lokasi = trim((string) $request->input('lokasi', '')) ?: null;
 
+        // A lost device lives only in Log > Barang Hilang until it is found again.
+        $hilangId = Kondisi::query()->where('kondisi', Kondisi::HILANG)->value('id');
+
         $query = Barang::query()
             ->diGudang()
+            ->where('kondisi_id', '!=', $hilangId)
             ->with(['kategoriBarang:id,nama,icon', 'kondisi:id,kondisi'])
-            ->withExists('distribusiBarangs')
+            ->withExists(['distribusiBarangs', 'hilangs'])
             ->when($kategori, fn ($qb) => $qb->where('kategori_barang_id', $kategori))
             ->when($kondisi, fn ($qb) => $qb->where('kondisi_id', $kondisi))
             ->when($lokasi, fn ($qb) => $qb->where('lokasi', $lokasi))
@@ -81,8 +89,8 @@ class PerangkatController extends Controller
                     'kategori_icon' => $barang->kategoriBarang->icon,
                     'kondisi_id' => $barang->kondisi_id,
                     'kondisi_nama' => $barang->kondisi->kondisi,
-                    // Only a barang that was never distributed may be deleted.
-                    'can_delete' => ! $barang->distribusi_barangs_exists,
+                    // Only a barang that was never distributed and never lost may be deleted.
+                    'can_delete' => ! $barang->distribusi_barangs_exists && ! $barang->hilangs_exists,
                 ])->values(),
                 'total' => $paginator->total(),
                 'current_page' => $paginator->currentPage(),
@@ -100,9 +108,13 @@ class PerangkatController extends Controller
                 ->nonConsumable()
                 ->orderBy('nama')
                 ->get(['id', 'nama', 'icon']),
-            'kondisiOptions' => Kondisi::query()->orderBy('id')->get(['id', 'kondisi']),
+            'kondisiOptions' => Kondisi::query()
+                ->where('kondisi', '!=', Kondisi::HILANG)
+                ->orderBy('id')
+                ->get(['id', 'kondisi']),
             'lokasiOptions' => Barang::query()
                 ->diGudang()
+                ->where('kondisi_id', '!=', $hilangId)
                 ->whereNotNull('lokasi')
                 ->where('lokasi', '!=', '')
                 ->distinct()
@@ -142,6 +154,15 @@ class PerangkatController extends Controller
             return back();
         }
 
+        if ($barang->hilangAktif()->exists()) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => 'Perangkat dilaporkan hilang dan terkunci. Hanya admin yang dapat menandainya ditemukan dari Log Barang Hilang.',
+            ]);
+
+            return back();
+        }
+
         DB::transaction(function () use ($request, $barang) {
             $kondisiSebelum = $barang->kondisi_id;
 
@@ -166,6 +187,15 @@ class PerangkatController extends Controller
 
     public function destroy(Barang $barang): RedirectResponse
     {
+        if ($barang->hilangs()->exists()) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => 'Perangkat pernah dilaporkan hilang dan tidak dapat dihapus.',
+            ]);
+
+            return back();
+        }
+
         if (! $barang->isDiGudang() || $barang->distribusiBarangs()->exists()) {
             Inertia::flash('toast', [
                 'type' => 'error',
@@ -178,6 +208,27 @@ class PerangkatController extends Controller
         $barang->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Perangkat dihapus.']);
+
+        return back();
+    }
+
+    /** Perangkat hilang di gudang: tanpa surat, langsung masuk Log > Barang Hilang. */
+    public function hilang(HilangGudangRequest $request, Barang $barang, HilangService $hilang): RedirectResponse
+    {
+        try {
+            $hilang->laporGudang($request->user(), [
+                'barang_id' => $barang->id,
+                'tanggal_hilang' => $request->validated('tanggal_hilang'),
+                'kronologi' => $request->validated('kronologi'),
+            ]);
+        } catch (DistribusiException $e) {
+            throw ValidationException::withMessages(['hilang' => $e->getMessage()]);
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Perangkat dilaporkan hilang dan dipindahkan ke Log Barang Hilang.',
+        ]);
 
         return back();
     }

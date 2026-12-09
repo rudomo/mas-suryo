@@ -195,7 +195,73 @@ class HilangService
             return $bast;
         });
     }
+    /**
+     * PIC untuk surat kehilangan sebuah perangkat terpasang: PIC pada BAST penyerahan bila masih aktif,
+     * jika tidak PIC aktif satu-satunya di perangkat daerah itu. Bila PIC asal sudah tidak aktif dan
+     * ada beberapa PIC aktif, 'default' kosong dan orangnya harus dipilih.
+     *
+     * @return array{default: ?Pic, pics: Collection<int, Pic>}
+     */
+    public function picUntukStay(DistribusiBarang $stay): array
+    {
+        $stay->loadMissing('bastSerah');
 
+        // Pic::query() melewati PIC yang sudah non-aktif (soft delete).
+        $pics = Pic::query()
+            ->where('perangkat_daerah_id', $stay->perangkat_daerah_id)
+            ->with('user:id,name,nip,jabatan')
+            ->get()
+            ->sortBy(fn (Pic $p): string => (string) $p->user?->name)
+            ->values();
+
+        $default = $pics->firstWhere('id', $stay->bastSerah->pic_id)
+            ?? ($pics->count() === 1 ? $pics->first() : null);
+
+        return ['default' => $default, 'pics' => $pics];
+    }
+
+    /**
+     * Melaporkan SATU perangkat terpasang hilang (satu surat untuk satu perangkat). Hanya tanggal
+     * kehilangan dan kronologi (opsional) yang diketik; sisanya diturunkan dari BAST penyerahan:
+     * perangkat daerah dari stay, tempat ttd dari BAST penyerahan, PIC dari BAST penyerahan (atau PIC
+     * satu-satunya; bila perlu dipilih lewat pic_id), tanggal surat = hari ini.
+     *
+     * Kunci $data: tanggal_hilang, kronologi (opsional), pic_id (opsional).
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws DistribusiException
+     */
+    public function laporPerangkat(User $petugas, int $stayId, array $data): Bast
+    {
+        $stay = DistribusiBarang::query()->with('bastSerah')->find($stayId);
+
+        if (! $stay) {
+            throw new DistribusiException('Perangkat tidak ditemukan.');
+        }
+
+        $picId = $data['pic_id'] ?? null;
+
+        if (blank($picId)) {
+            $picId = $this->picUntukStay($stay)['default']?->id;
+        }
+
+        if ($picId === null) {
+            throw new DistribusiException('Pilih PIC yang menandatangani surat.');
+        }
+
+        return $this->laporPd($petugas, [
+            'perangkat_daerah_id' => $stay->perangkat_daerah_id,
+            'pic_id' => $picId,
+            'stay_ids' => [$stay->id],
+            'tanggal' => Carbon::today()->toDateString(),
+            'tempat' => $stay->bastSerah->tempat,
+            'catatan' => null,
+            'tanggal_hilang' => $data['tanggal_hilang'] ?? null,
+            'kronologi' => $data['kronologi'] ?? null,
+            'nomor_urut' => null,
+        ]);
+    }
     /**
      * Mengunci dan memeriksa perangkat yang akan dilaporkan hilang: stay terbuka di perangkat daerah
      * ini, BAST penyerahannya sudah selesai, belum Hilang, dan tanggal kejadian tidak sebelum tanggal

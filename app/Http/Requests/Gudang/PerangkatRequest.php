@@ -6,6 +6,7 @@ use App\Enums\TipeKategori;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use App\Rules\UniqueKodeAset;
+use App\Models\Kondisi;
 
 class PerangkatRequest extends FormRequest
 {
@@ -56,7 +57,11 @@ class PerangkatRequest extends FormRequest
                 'max:50',
                 new UniqueKodeAset('barangs', $this->route('barang')?->getKey()),
             ],
-            'kondisi_id' => ['required', Rule::exists('kondisis', 'id')],
+                        'kondisi_id' => [
+            'required',
+                // Hilang is only reachable through the Hilang action, never through this form.
+                Rule::exists('kondisis', 'id')->where(fn ($q) => $q->where('kondisi', '!=', Kondisi::HILANG)),
+            ],
             'tahun' => ['nullable', 'integer', 'between:2000,'.(now()->year + 1)],
             'catatan' => ['nullable', 'string', 'max:1000'],
         ];
@@ -79,7 +84,7 @@ class PerangkatRequest extends FormRequest
             'kode.required' => 'Kode barang wajib diisi.',
             'kode.max' => 'Kode barang maksimal 50 karakter.',
             'kondisi_id.required' => 'Kondisi wajib dipilih.',
-            'kondisi_id.exists' => 'Kondisi tidak valid.',
+            'kondisi_id.exists' => 'Kondisi tidak valid. Kondisi Hilang diatur lewat menu Hilang.',
             'tahun.integer' => 'Tahun harus berupa angka.',
             'tahun.between' => 'Tahun tidak valid.',
             'catatan.max' => 'Catatan maksimal 1000 karakter.',

@@ -13,44 +13,29 @@ class HilangRequest extends FormRequest
     }
 
     /**
-     * Format and range checks only; the state rules (still installed, BAST penyerahan selesai, not
-     * yet Hilang, dates, PIC belongs to the PD, the letter is still a draft) are enforced by
-     * HilangService. With surat_id the devices are added to that draft letter and only stay_ids and
-     * kronologi are used; without it a new letter is created and the other fields are required.
+     * Format and range checks only. One letter is made for one device; HilangService enforces the
+     * state rules (still installed, BAST penyerahan selesai, not yet Hilang, dates, the PIC belongs
+     * to the PD). The PD, the place and the signing date are derived from the penyerahan BAST. pic_id
+     * is only sent when the PIC of the penyerahan BAST is no longer active and several PICs remain.
      *
      * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
-        $baru = ! $this->filled('surat_id');
-
         return [
-            'surat_id' => ['nullable', 'integer', Rule::exists('basts', 'id')],
-            'stay_ids' => ['required', 'array', 'min:1', 'max:100'],
-            'stay_ids.*' => ['required', 'integer', 'distinct', Rule::exists('distribusi_barangs', 'id')],
+            'stay_id' => ['required', 'integer', Rule::exists('distribusi_barangs', 'id')],
+            'tanggal_hilang' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'kronologi' => ['nullable', 'string', 'max:1000'],
-            'perangkat_daerah_id' => [
-                Rule::requiredIf($baru),
-                'nullable',
-                'integer',
-                Rule::exists('perangkat_daerahs', 'id')->whereNull('deleted_at'),
-            ],
             'pic_id' => [
-                Rule::requiredIf($baru),
                 'nullable',
                 'integer',
                 Rule::exists('pics', 'id')->whereNull('deleted_at'),
             ],
-            'tanggal' => [Rule::requiredIf($baru), 'nullable', 'date_format:Y-m-d'],
-            'tempat' => [Rule::requiredIf($baru), 'nullable', 'string', 'max:200'],
-            'catatan' => ['nullable', 'string', 'max:1000'],
-            'tanggal_hilang' => [Rule::requiredIf($baru), 'nullable', 'date_format:Y-m-d'],
-            'nomor_urut' => ['nullable', 'regex:/^\d{1,5}$/'],
         ];
     }
 
     /**
-     * Validated data in the shape HilangService::laporPd() / tambahkan() expect.
+     * Validated data in the shape HilangService::laporPerangkat() expects.
      *
      * @return array<string, mixed>
      */
@@ -65,17 +50,10 @@ class HilangRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'surat_id' => 'surat kehilangan',
-            'stay_ids' => 'daftar perangkat',
-            'stay_ids.*' => 'perangkat',
-            'kronologi' => 'kronologi',
-            'perangkat_daerah_id' => 'perangkat daerah',
-            'pic_id' => 'PIC',
-            'tanggal' => 'tanggal surat',
-            'tempat' => 'tempat ttd surat',
-            'catatan' => 'catatan',
+            'stay_id' => 'perangkat',
             'tanggal_hilang' => 'tanggal kehilangan',
-            'nomor_urut' => 'nomor urut surat',
+            'kronologi' => 'kronologi',
+            'pic_id' => 'PIC',
         ];
     }
 
@@ -85,26 +63,13 @@ class HilangRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'surat_id.exists' => 'Surat kehilangan tidak ditemukan.',
-            'stay_ids.required' => 'Pilih minimal satu perangkat.',
-            'stay_ids.array' => 'Daftar perangkat tidak valid.',
-            'stay_ids.min' => 'Pilih minimal satu perangkat.',
-            'stay_ids.max' => 'Maksimal 100 perangkat dalam satu surat.',
-            'stay_ids.*.distinct' => 'Ada perangkat yang dipilih lebih dari sekali.',
-            'stay_ids.*.exists' => 'Ada perangkat yang tidak ditemukan.',
-            'kronologi.max' => 'Kronologi maksimal 1000 karakter.',
-            'perangkat_daerah_id.required' => 'Perangkat daerah wajib dipilih.',
-            'perangkat_daerah_id.exists' => 'Perangkat daerah tidak valid.',
-            'pic_id.required' => 'PIC wajib dipilih.',
-            'pic_id.exists' => 'PIC tidak valid atau sudah tidak aktif.',
-            'tanggal.required' => 'Tanggal surat wajib diisi.',
-            'tanggal.date_format' => 'Tanggal surat tidak valid.',
-            'tempat.required' => 'Tempat ttd surat wajib diisi.',
-            'tempat.max' => 'Tempat ttd surat maksimal 200 karakter.',
-            'catatan.max' => 'Catatan maksimal 1000 karakter.',
+            'stay_id.required' => 'Perangkat tidak dikenali.',
+            'stay_id.exists' => 'Perangkat tidak ditemukan.',
             'tanggal_hilang.required' => 'Tanggal kehilangan wajib diisi.',
             'tanggal_hilang.date_format' => 'Tanggal kehilangan tidak valid.',
-            'nomor_urut.regex' => 'Nomor urut surat harus berupa angka (maksimal 5 digit).',
+            'tanggal_hilang.before_or_equal' => 'Tanggal kehilangan tidak boleh di masa depan.',
+            'kronologi.max' => 'Kronologi maksimal 1000 karakter.',
+            'pic_id.exists' => 'PIC tidak valid atau sudah tidak aktif.',
         ];
     }
 }
