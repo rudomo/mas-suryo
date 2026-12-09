@@ -45,9 +45,10 @@ class SuratKehilanganService
      * Mengubah surat draft/terunggah. Tidak ada Pihak Kesatu. Stay perangkat tidak disentuh (tanggal
      * kembali baru terisi saat surat selesai).
      *
-     * Kunci $data: tempat, catatan, tanggal, pic_id, nomor_urut (kosong = kembali "belum bernomor"),
-     * dan data kejadian tanggal_hilang, tempat_kejadian, kronologi (satu nilai untuk semua perangkat).
-     * Hanya kunci yang dikirim yang diubah.
+     * Kunci $data: tempat, catatan, tanggal (tanggal surat), pic_id, nomor_urut (kosong = kembali
+     * "belum bernomor") dan tanggal_hilang (satu nilai untuk semua perangkat). Hanya kunci yang
+     * dikirim yang diubah. Lokasi dan kronologi adalah data tiap perangkat (diisi saat dilaporkan)
+     * dan tidak diubah lewat surat.
      *
      * @param  array<string, mixed>  $data
      * @return bool true bila ada perubahan selain nomor surat (berkas yang sudah diunggah tidak lagi
@@ -97,37 +98,23 @@ class SuratKehilanganService
             $nilai['tanggal'] = $tanggal;
         }
 
-        // Data kejadian: satu nilai untuk semua perangkat pada surat.
-        $kejadian = [];
+        // Tanggal kehilangan: satu nilai untuk semua perangkat pada surat.
+        $tanggalHilang = null;
 
-        foreach (['tanggal_hilang', 'tempat_kejadian', 'kronologi'] as $kolom) {
-            if (array_key_exists($kolom, $data)) {
-                $kejadian[$kolom] = $this->bersihkan($data[$kolom]);
-            }
-        }
+        if (array_key_exists('tanggal_hilang', $data)) {
+            $mentah = $this->bersihkan($data['tanggal_hilang']);
 
-        if (array_key_exists('tanggal_hilang', $kejadian)) {
-            if ($kejadian['tanggal_hilang'] === null) {
+            if ($mentah === null) {
                 throw new DistribusiException('Tanggal kejadian wajib diisi.');
             }
 
-            $kejadian['tanggal_hilang'] = Carbon::parse($kejadian['tanggal_hilang'])->toDateString();
-        }
-
-        if (array_key_exists('tempat_kejadian', $kejadian)) {
-            if ($kejadian['tempat_kejadian'] === null) {
-                throw new DistribusiException('Tempat kejadian wajib diisi.');
-            }
-
-            if (mb_strlen($kejadian['tempat_kejadian']) > 200) {
-                throw new DistribusiException('Tempat kejadian maksimal 200 karakter.');
-            }
+            $tanggalHilang = Carbon::parse($mentah)->toDateString();
         }
 
         $baris = $bast->hilangs()->orderBy('id')->lockForUpdate()->get();
 
-        if (array_key_exists('tanggal_hilang', $kejadian) || array_key_exists('tanggal', $data)) {
-            $hilang = $kejadian['tanggal_hilang']
+        if ($tanggalHilang !== null || array_key_exists('tanggal', $data)) {
+            $hilang = $tanggalHilang
                 ?? $baris->max(fn (BarangHilang $b): string => $b->tanggal_hilang->toDateString());
 
             if ($hilang !== null && $hilang > $tanggal) {
@@ -135,14 +122,14 @@ class SuratKehilanganService
             }
         }
 
-        if (array_key_exists('tanggal_hilang', $kejadian)) {
-            if ($kejadian['tanggal_hilang'] > Carbon::today()->toDateString()) {
+        if ($tanggalHilang !== null) {
+            if ($tanggalHilang > Carbon::today()->toDateString()) {
                 throw new DistribusiException('Tanggal kejadian tidak boleh di masa depan.');
             }
 
             $serahTerakhir = $bast->distribusiHilang()->max('tanggal_serah');
 
-            if ($serahTerakhir !== null && $kejadian['tanggal_hilang'] < Carbon::parse($serahTerakhir)->toDateString()) {
+            if ($serahTerakhir !== null && $tanggalHilang < Carbon::parse($serahTerakhir)->toDateString()) {
                 throw new DistribusiException(
                     'Tanggal kejadian tidak boleh sebelum tanggal serah perangkat ('
                     .Carbon::parse($serahTerakhir)->format('d-m-Y').').',
@@ -181,8 +168,9 @@ class SuratKehilanganService
             ['nomor_urut', 'nomor_sementara', 'nomor_bast', 'updated_at'],
         ) !== [];
 
-        if ($kejadian !== [] && $this->kejadianBerubah($baris, $kejadian)) {
-            $bast->hilangs()->update($kejadian);
+        if ($tanggalHilang !== null
+            && $baris->contains(fn (BarangHilang $b): bool => $b->tanggal_hilang->toDateString() !== $tanggalHilang)) {
+            $bast->hilangs()->update(['tanggal_hilang' => $tanggalHilang]);
             $berubah = true;
         }
 
@@ -251,7 +239,7 @@ class SuratKehilanganService
                     'catatan' => $stay->catatan,
                     'tanggal_serah' => $stay->tanggal_serah?->toDateString(),
                     'tanggal_hilang' => $hilang->tanggal_hilang?->toDateString(),
-                    'tempat_kejadian' => $hilang->tempat_kejadian,
+                    'lokasi' => $hilang->lokasi,
                     'kronologi' => $hilang->kronologi,
                 ],
                 'sesudah' => null,
@@ -310,7 +298,7 @@ class SuratKehilanganService
 
     /**
      * Menyelesaikan surat kehilangan: wajib sudah bernomor; stay tiap perangkat ditutup
-     * (bast_kembali_id, tanggal_kembali = tanggal surat, kondisi_kembali = Hilang) dan barangnya
+     * (bast_kembali_id, tanggal_kembali = tanggal kehilangan, kondisi_kembali = Hilang) dan barangnya
      * dilepas dari perangkat daerah. Sesudah itu perangkat hanya muncul di Log > Barang Hilang.
      * Tidak ada pemeriksaan "semua Baik" (itu untuk penyerahan). Untuk tipe lain: tidak ada.
      * Dipanggil sebelum closed_at diisi.
@@ -346,7 +334,6 @@ class SuratKehilanganService
             ->get()
             ->keyBy('id');
         $kondisiHilang = Kondisi::query()->where('kondisi', Kondisi::HILANG)->firstOrFail();
-        $tanggal = $bast->tanggal->toDateString();
 
         $masalah = [];
 
@@ -361,8 +348,8 @@ class SuratKehilanganService
                 $masalah[] = "{$nama} tidak lagi terpasang.";
             } elseif ((int) $barang->kondisi_id !== (int) $kondisiHilang->id) {
                 $masalah[] = "{$nama} kondisinya sudah berubah sejak dilaporkan hilang.";
-            } elseif ($tanggal < $stay->tanggal_serah->toDateString()) {
-                $masalah[] = "{$nama}: tanggal surat tidak boleh sebelum tanggal serah ({$stay->tanggal_serah->format('d-m-Y')}).";
+            } elseif ($hilang->tanggal_hilang->toDateString() < $stay->tanggal_serah->toDateString()) {
+                $masalah[] = "{$nama}: tanggal kejadian tidak boleh sebelum tanggal serah ({$stay->tanggal_serah->format('d-m-Y')}).";
             }
         }
 
@@ -373,29 +360,13 @@ class SuratKehilanganService
         foreach ($hilangs as $hilang) {
             $stays[$hilang->distribusi_barang_id]->update([
                 'bast_kembali_id' => $bast->id,
-                'tanggal_kembali' => $tanggal,
+                'tanggal_kembali' => $hilang->tanggal_hilang->toDateString(),
                 'kondisi_kembali_id' => $kondisiHilang->id,
                 'aktif' => null,
             ]);
 
             $barangs[$hilang->barang_id]->update(['perangkat_daerah_id' => null]);
         }
-    }
-
-    /** @param  \Illuminate\Support\Collection<int, BarangHilang>  $baris */
-    private function kejadianBerubah($baris, array $kejadian): bool
-    {
-        return $baris->contains(function (BarangHilang $b) use ($kejadian): bool {
-            foreach ($kejadian as $kolom => $isi) {
-                $lama = $kolom === 'tanggal_hilang' ? $b->tanggal_hilang?->toDateString() : $b->{$kolom};
-
-                if ($lama !== $isi) {
-                    return true;
-                }
-            }
-
-            return false;
-        });
     }
 
     private function namaBarang(?Barang $barang, int $barangId): string

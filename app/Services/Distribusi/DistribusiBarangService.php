@@ -44,6 +44,10 @@ class DistribusiBarangService
 
             $barang = Barang::withTrashed()->findOrFail($stay->barang_id);
 
+            if (BarangHilang::query()->where('barang_id', $barang->id)->where('aktif', 1)->exists()) {
+                throw new DistribusiException('Perangkat ini dilaporkan hilang, datanya tidak dapat diubah. Gunakan "Ditemukan" bila perangkat sudah ditemukan.');
+            }
+
             $catatan = $this->bersihkan($data['catatan'] ?? null);
 
             if ($catatan === null) {

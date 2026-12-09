@@ -18,7 +18,7 @@ class BarangHilang extends Model
 {
     protected $fillable = [
         'barang_id', 'bast_id', 'distribusi_barang_id', 'perangkat_daerah_id', 'kondisi_sebelum_id',
-        'tanggal_hilang', 'tempat_kejadian', 'kronologi', 'dicatat_by',
+        'tanggal_hilang', 'lokasi', 'kronologi', 'dicatat_by',
         'ditemukan_at', 'ditemukan_by', 'kondisi_ditemukan_id', 'catatan_ditemukan',
         'aktif',
     ];

@@ -15,11 +15,13 @@ use App\Models\RiwayatKondisi;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Perangkat hilang.
  *
- * - Hilang di PD: surat kehilangan (BAST tipe kehilangan, draft). Kondisi perangkat jadi Hilang,
+ * - Hilang di PD: surat kehilangan (BAST tipe kehilangan, draft; hanya memuat tanggal kehilangan,
+ *   tanggal dan tempat tanda tangan, dan data perangkat). Kondisi perangkat jadi Hilang,
  *   tetapi stay-nya TETAP TERBUKA sehingga perangkat tetap tampil di Perangkat Terpasang. Stay baru
  *   ditutup saat surat Selesai (BastFileService, tahap berikutnya); sesudah itu perangkat pindah
  *   ke Log > Barang Hilang dan terkunci.
@@ -45,9 +47,10 @@ class HilangService
     /**
      * Membuat surat kehilangan (draft) untuk satu perangkat daerah.
      *
-     * Kunci $data: perangkat_daerah_id, pic_id (Pihak Dua), stay_ids, tanggal (tanggal surat), tempat
-     * (tempat ttd), catatan, tanggal_hilang, tempat_kejadian, kronologi, nomor_urut (boleh kosong).
-     * Data kejadian satu nilai untuk semua perangkat pada surat. Tidak ada Pihak Kesatu.
+     * Kunci $data: perangkat_daerah_id, pic_id (Pihak Dua), stay_ids, tanggal (tanggal surat),
+     * tempat (tempat ttd), catatan, tanggal_hilang (satu nilai untuk semua perangkat pada surat),
+     * kronologi (opsional, disalin ke tiap perangkat), nomor_urut (boleh kosong).
+     * Lokasi tiap perangkat disalin dari Lokasi Instalasi stay-nya saat dicatat. Tidak ada Pihak Kesatu.
      *
      * @param  array<string, mixed>  $data
      *
@@ -82,6 +85,10 @@ class HilangService
 
             if (! $pic || (int) $pic->perangkat_daerah_id !== (int) $pd->id) {
                 throw new DistribusiException('PIC tidak aktif atau bukan PIC dari perangkat daerah ini.');
+            }
+
+            if ($this->bersihkan($data['tempat'] ?? null) === null) {
+                throw new DistribusiException('Tempat tanda tangan surat wajib diisi.');
             }
 
             $tanggal = Carbon::parse($data['tanggal'])->toDateString();
@@ -193,7 +200,7 @@ class HilangService
                     'perangkat_daerah_id' => $stay->perangkat_daerah_id,
                     'kondisi_sebelum_id' => $kondisiLama,
                     'tanggal_hilang' => $kejadian['tanggal_hilang'],
-                    'tempat_kejadian' => $kejadian['tempat_kejadian'],
+                    'lokasi' => $this->salinLokasi($stay->lokasi_penempatan),
                     'kronologi' => $kejadian['kronologi'],
                     'dicatat_by' => $petugas->id,
                     'aktif' => 1,
@@ -207,7 +214,8 @@ class HilangService
     /**
      * Mencatat perangkat yang hilang di gudang (tanpa surat). Langsung masuk Log > Barang Hilang.
      *
-     * Kunci $data: barang_id, tanggal_hilang, tempat_kejadian, kronologi.
+     * Kunci $data: barang_id, tanggal_hilang, kronologi (opsional). Lokasi disalin dari lokasi
+     * perangkat saat dicatat (tidak diketik).
      *
      * @param  array<string, mixed>  $data
      *
@@ -258,7 +266,7 @@ class HilangService
                 'perangkat_daerah_id' => null,
                 'kondisi_sebelum_id' => $kondisiLama,
                 'tanggal_hilang' => $kejadian['tanggal_hilang'],
-                'tempat_kejadian' => $kejadian['tempat_kejadian'],
+                'lokasi' => $this->salinLokasi($barang->lokasi),
                 'kronologi' => $kejadian['kronologi'],
                 'dicatat_by' => $petugas->id,
                 'aktif' => 1,
@@ -327,7 +335,7 @@ class HilangService
                 'distribusi_barang_id' => $stay->id,
                 'sebelum' => [
                     'tanggal_hilang' => $hilang->tanggal_hilang?->toDateString(),
-                    'tempat_kejadian' => $hilang->tempat_kejadian,
+                    'lokasi' => $hilang->lokasi,
                     'kronologi' => $hilang->kronologi,
                     'kondisi_sebelum_hilang' => Kondisi::query()->whereKey($hilang->kondisi_sebelum_id)->value('kondisi'),
                 ],
@@ -451,10 +459,11 @@ class HilangService
     }
 
     /**
-     * Data kejadian: satu nilai untuk semua perangkat pada satu laporan.
+     * Data kejadian: tanggal kehilangan (satu nilai untuk semua perangkat pada satu laporan) dan
+     * kronologi opsional. Tempat kejadian tidak diketik; lokasi disalin dari perangkat.
      *
      * @param  array<string, mixed>  $data
-     * @return array{tanggal_hilang: string, tempat_kejadian: string, kronologi: ?string}
+     * @return array{tanggal_hilang: string, kronologi: ?string}
      *
      * @throws DistribusiException
      */
@@ -476,19 +485,8 @@ class HilangService
             throw new DistribusiException('Tanggal kejadian tidak boleh setelah tanggal surat.');
         }
 
-        $tempat = $this->bersihkan($data['tempat_kejadian'] ?? null);
-
-        if ($tempat === null) {
-            throw new DistribusiException('Tempat kejadian wajib diisi.');
-        }
-
-        if (mb_strlen($tempat) > 200) {
-            throw new DistribusiException('Tempat kejadian maksimal 200 karakter.');
-        }
-
         return [
             'tanggal_hilang' => $tanggal,
-            'tempat_kejadian' => $tempat,
             'kronologi' => $this->bersihkan($data['kronologi'] ?? null),
         ];
     }
@@ -507,6 +505,14 @@ class HilangService
         }
 
         return (int) $teks;
+    }
+
+    /** Salinan lokasi perangkat saat dicatat hilang (muat di kolom 200 karakter, kosong = null). */
+    private function salinLokasi(mixed $lokasi): ?string
+    {
+        $teks = $this->bersihkan($lokasi);
+
+        return $teks === null ? null : Str::limit($teks, 200, '');
     }
 
     private function kondisiHilang(): Kondisi
