@@ -353,7 +353,7 @@
                     <Package />
                     <div class="flex flex-col">
                         <span>Lihat Barang</span>
-                        {@render alasanKadaluarsa(row)}
+                        <!-- {@render alasanKadaluarsa(row)} -->
                     </div>
                 </DropdownMenuItem>
             {/if}
@@ -395,7 +395,7 @@
                     <Pencil />
                     <div class="flex flex-col">
                         <span>Edit</span>
-                        {@render alasanKadaluarsa(row)}
+                        <!-- {@render alasanKadaluarsa(row)} -->
                     </div>
                 </DropdownMenuItem>
             {/if}
@@ -417,7 +417,7 @@
                     <Trash2 />
                     <div class="flex flex-col">
                         <span>Hapus</span>
-                        {@render alasanKadaluarsa(row)}
+                        <!-- {@render alasanKadaluarsa(row)} -->
                     </div>
                 </DropdownMenuItem>
             {/if}
