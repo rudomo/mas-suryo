@@ -1,8 +1,8 @@
-nama,alamat,kode_perangkat_daerah,kode_surat
-"Dinas Pekerjaan Umum, Perumahan, dan Kawasan Permukiman","Jl. Gajah Mada No. 67, Surodikraman",DPUPKP,405.19
-Dinas Pendidikan,"Jl. Basuki Rahmat, Gedung Terpadu Ponorogo Lt. 3-4, Tonatan",DINDIK,405.07
-Dinas Pemberdayaan Masyarakat dan Desa,"Jl. Aloon-Aloon Utara Praja, Gedung Graha Krida,  Mangkujayan",PEMDES,405.13
-"Dinas Sosial, Pemberdayaan Perempuan dan Perlindungan Anak","Jl. Gondo Suli No. 35, Sultanagung, Nologaten",DINSOS,405.10
-Dinas Kesehatan,"Jl. Basuki Rahmat, Gedung Terpadu Ponorogo Lt. 1-2, Tonatan",DINKES,405.09
-"Dinas Pertanian, Ketahanan Pangan dan Perikanan","Jl. Urip Sumoharjo No. 58, Krajan, Mangkujayan",DIPERTAHANKAN,405.21
-"Dinas Kebudayaan, Pariwisata, Pemuda, dan Olahraga","Jl. Pramuka No. 19A, Nologaten",DISBUDPARPORA,405.08
+﻿nama;alamat;kode_perangkat_daerah;kode_surat;website;email;telepon
+Dinas Pekerjaan Umum, Perumahan, dan Kawasan Permukiman;Jl. Gajah Mada No. 67, Ponorogo, Jawa Timur;DPUPKP;405.19;dpupkp.ponorogo.go.id;dpupkp@ponorogo.go.id;0352-481632 
+Dinas Pendidikan;Jl. Basuki Rahmat, Tonatan, Ponorogo, Jawa Timur;DINDIK;405.07;dindik.ponorogo.go.id;dindik@ponorogo.go.id;0352-481479
+Dinas Pemberdayaan Masyarakat dan Desa;Jl. Aloon-Aloon Utara No. 3, Ponorogo, Jawa Timur;PEMDES;405.13;dpmd.ponorogo.go.id;dpmd@ponorogo.go.id;0352-481358
+Dinas Sosial, Pemberdayaan Perempuan dan Perlindungan Anak;Jl. Gondo Suli No. 35, Ponorogo, Jawa Timur 63451;DINSOS;405.10;dinsos.ponorogo.go.id;dinsos@ponorogo.go.id;0352-485455
+Dinas Kesehatan;Jl. Basuki Rahmat, Tonatan, Ponorogo, Jawa Timur 63418;DINKES;405.09;dinkes.ponorogo.go.id;dinkes@ponorogo.go.id;0352-481438
+Dinas Pertanian, Ketahanan Pangan dan Perikanan;Jl. Urip Sumoharjo No. 58, Ponorogo, Jawa Timur 63413;DIPERTAHANKAN;405.21;pertanian.ponorogo.go.id;pertanian@ponorogo.go.id;0352-481041
+Dinas Kebudayaan, Pariwisata, Pemuda, dan Olahraga;Jl. Pramuka No. 19A, Ponorogo, Jawa Timur 63411;DISBUDPARPORA;405.08;disbudparpora.ponorogo.go.id;disbudparpora@ponorogo.go.id;0352-486012
