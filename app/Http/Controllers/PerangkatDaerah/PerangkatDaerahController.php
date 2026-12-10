@@ -35,6 +35,7 @@ class PerangkatDaerahController extends Controller
 
                 $qb->where(function ($w) use ($like) {
                     $w->where('kode_perangkat_daerah', 'like', $like)
+                        ->orWhere('kode_surat', 'like', $like)
                         ->orWhere('nama', 'like', $like)
                         ->orWhere('alamat', 'like', $like);
                 });
@@ -48,6 +49,7 @@ class PerangkatDaerahController extends Controller
                 'data' => $paginator->getCollection()->map(fn (PerangkatDaerah $pd) => [
                     'id' => $pd->id,
                     'kode_perangkat_daerah' => $pd->kode_perangkat_daerah,
+                    'kode_surat' => $pd->kode_surat,
                     'nama' => $pd->nama,
                     'alamat' => $pd->alamat,
                     'pics_count' => (int) $pd->pics_count,

@@ -60,6 +60,7 @@
     type Row = {
         id: number;
         kode_perangkat_daerah: string | null;
+        kode_surat: string | null;
         nama: string;
         alamat: string | null;
         pics_count: number;
@@ -433,6 +434,12 @@
                 {#if expandedId === row.id}
                     <dl class="mt-3 grid gap-2.5 border-t pt-3 text-xs">
                         <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">Kode Surat</dt>
+                            <dd class="font-mono font-medium">
+                                {row.kode_surat ?? "-"}
+                            </dd>
+                        </div>
+                        <div class="flex flex-col gap-1">
                             <dt class="text-muted-foreground">Alamat</dt>
                             <dd class="font-medium">{row.alamat ?? "-"}</dd>
                         </div>
@@ -488,7 +495,24 @@
                         />
                         <InputError message={errors.kode_perangkat_daerah} />
                     </div>
-
+                    <div class="grid gap-2">
+                        <Label for="pd-kode-surat">Kode Surat (opsional)</Label>
+                        <Input
+                            id="pd-kode-surat"
+                            name="kode_surat"
+                            value={editing?.kode_surat ?? ""}
+                            maxlength={30}
+                            autocomplete="off"
+                            placeholder="405.10"
+                            class="font-mono"
+                        />
+                        <p class="text-xs text-muted-foreground">
+                            Contoh: 405.10 atau 405.21.1.1. Dipakai pada nomor
+                            surat kehilangan; tanpa kode ini surat kehilangan
+                            tidak bisa dibuat.
+                        </p>
+                        <InputError message={errors.kode_surat} />
+                    </div>
                     <div class="grid gap-2">
                         <Label for="pd-nama">Nama Perangkat Daerah</Label>
                         <Input

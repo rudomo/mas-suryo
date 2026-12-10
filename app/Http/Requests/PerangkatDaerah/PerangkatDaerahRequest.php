@@ -18,15 +18,19 @@ class PerangkatDaerahRequest extends FormRequest
     {
         $trimmed = [];
 
-        foreach (['kode_perangkat_daerah', 'nama', 'alamat'] as $field) {
+        foreach (['kode_perangkat_daerah', 'kode_surat', 'nama', 'alamat'] as $field) {
             if (is_string($this->input($field))) {
                 $trimmed[$field] = trim($this->input($field));
             }
         }
 
+        // Kode surat is optional: an empty box is saved as NULL.
+        if (($trimmed['kode_surat'] ?? null) === '') {
+            $trimmed['kode_surat'] = null;
+        }
+
         $this->merge($trimmed);
     }
-
     /**
      * Unique rules look at every row, including soft-deleted ones.
      *
@@ -43,6 +47,7 @@ class PerangkatDaerahRequest extends FormRequest
                 'max:30',
                 Rule::unique('perangkat_daerahs', 'kode_perangkat_daerah')->ignore($ignoreId),
             ],
+            'kode_surat' => ['nullable', 'string', 'max:30', 'regex:/^\d+(\.\d+)*$/'],
             'nama' => [
                 'required',
                 'string',
@@ -62,6 +67,8 @@ class PerangkatDaerahRequest extends FormRequest
             'kode_perangkat_daerah.required' => 'Kode Perangkat Daerah wajib diisi.',
             'kode_perangkat_daerah.max' => 'Kode Perangkat Daerah maksimal 30 karakter.',
             'kode_perangkat_daerah.unique' => 'Nama atau Kode Perangkat Daerah sudah terdaftar.',
+            'kode_surat.max' => 'Kode Surat maksimal 30 karakter.',
+            'kode_surat.regex' => 'Kode Surat hanya boleh berisi angka dan titik, contoh: 405.10 atau 405.21.1.1.',
             'nama.required' => 'Nama Perangkat Daerah wajib diisi.',
             'nama.max' => 'Nama Perangkat Daerah maksimal 150 karakter.',
             'nama.unique' => 'Nama atau Kode Perangkat Daerah sudah terdaftar.',
