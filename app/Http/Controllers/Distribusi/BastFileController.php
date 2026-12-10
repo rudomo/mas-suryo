@@ -34,12 +34,14 @@ class BastFileController extends Controller
         $selesai = $request->boolean('selesai');
 
         try {
-            $berkas->unggah(
+            // The returned BAST carries a number typed in the dialog (kehilangan letter).
+            $bast = $berkas->unggah(
                 $bast,
                 $request->user(),
                 $request->file('file'),
                 $request->input('alasan'),
                 $selesai,
+                $request->input('nomor_urut'),
             );
         } catch (DistribusiException $e) {
             $this->gagal($e);
@@ -48,9 +50,9 @@ class BastFileController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => match (true) {
-                $selesai => 'BAST '.$bast->nomor_bast.' diselesaikan.',
-                $sudahSelesai => 'Berkas BAST '.$bast->nomor_bast.' diganti. Berkas lama tersimpan di log.',
-                default => 'Berkas BAST '.$bast->nomor_bast.' diunggah.',
+                $selesai => $bast->sebutan().' diselesaikan.',
+                $sudahSelesai => 'Berkas '.$bast->sebutan().' diganti. Berkas lama tersimpan di log.',
+                default => 'Berkas '.$bast->sebutan().' diunggah.',
             },
         ]);
 
@@ -68,7 +70,7 @@ class BastFileController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => 'Berkas BAST '.$bast->nomor_bast.' dihapus. BAST kembali menjadi draft.',
+            'message' => 'Berkas '.$bast->sebutan().' dihapus. Kembali menjadi draft.',
         ]);
 
         return back();
@@ -85,7 +87,7 @@ class BastFileController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => 'BAST '.$bast->nomor_bast.' diselesaikan.',
+            'message' => $bast->sebutan().' diselesaikan.',
         ]);
 
         return back();

@@ -151,6 +151,21 @@ class Bast extends Model
             default => $this->distribusiSerah(),
         };
     }
+    /** Nomor untuk ditampilkan; null selama surat kehilangan belum bernomor (penanda sementara tidak pernah ditampilkan). */
+    public function nomorTampil(): ?string
+    {
+        return $this->nomor_sementara ? null : $this->nomor_bast;
+    }
+
+    /** Sebutan dokumen untuk pesan, mis. "BAST 12/..." atau "Surat kehilangan (belum bernomor)". */
+    public function sebutan(): string
+    {
+        if ($this->tipe === TipeBast::Kehilangan) {
+            return 'Surat kehilangan '.($this->nomorTampil() ?? '(belum bernomor)');
+        }
+
+        return 'BAST '.$this->nomor_bast;
+    }
     /** Selesai dan kadaluarsa (lihat SQL_KADALUARSA). */
     public function scopeKadaluarsa(Builder $query): Builder
     {

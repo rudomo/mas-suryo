@@ -70,7 +70,34 @@ class NomorSuratKehilangan
 
         return $format->render($urut, Carbon::parse($tanggal), $pd->kode_surat);
     }
+    /**
+     * Bagian nomor di kiri dan kanan nomor urut, untuk petunjuk di kolom isian. Tahun surat diganti
+     * penanda "{tahun}" (tahun mengikuti tanggal surat yang bisa diubah di dialog). Null bila
+     * formatnya belum ada.
+     *
+     * @return array{awalan: string, akhiran: string}|null
+     */
+    public function bagian(?string $kodeSurat): ?array
+    {
+        $format = KodeFormat::query()->where('nama', KodeFormat::NAMA_KEHILANGAN)->first();
 
+        if (! $format) {
+            return null;
+        }
+
+        $urut = 987654321;
+        $nomor = $format->render($urut, Carbon::create(9999, 1, 1), (string) $kodeSurat);
+        $posisi = strpos($nomor, (string) $urut);
+
+        if ($posisi === false) {
+            return null;
+        }
+
+        return [
+            'awalan' => substr($nomor, 0, $posisi),
+            'akhiran' => str_replace('9999', '{tahun}', substr($nomor, $posisi + strlen((string) $urut))),
+        ];
+    }
     /**
      * Nomor tidak boleh sama dengan nomor BAST/surat lain (kolom nomor_bast unik).
      *

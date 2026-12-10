@@ -7,6 +7,7 @@ use App\Enums\TipeBast;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Distribusi\BastUpdateRequest;
 use App\Models\Bast;
+use App\Models\BarangHilang;
 use App\Models\BastFileLog;
 use App\Models\DistribusiBarang;
 use App\Models\PerangkatDaerah;
@@ -15,9 +16,11 @@ use App\Models\User;
 use App\Services\Distribusi\BastDraftService;
 use App\Services\Distribusi\BastFileService;
 use App\Services\Distribusi\DistribusiException;
+use App\Services\Distribusi\NomorSuratKehilangan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -50,6 +53,7 @@ class BastController extends Controller
             ->with([
         'distribusiSerah.bastKembali:id,closed_at',
         'distribusiKembali',
+        'hilangs:id,bast_id,aktif',
         'perangkatDaerah' => fn ($q) => $q->withTrashed()->select('id', 'kode_perangkat_daerah'),
         'pic' => fn ($q) => $q->withTrashed()->select('id', 'telp'),
             ])
@@ -75,7 +79,8 @@ class BastController extends Controller
                         ->orWhere('perangkat_daerah_nama', 'like', $like)
                         ->orWhere('pihak_dua_nama', 'like', $like)
                         ->orWhereHas('distribusiSerah.barang', $barangCocok)
-                        ->orWhereHas('distribusiKembali.barang', $barangCocok);
+                        ->orWhereHas('distribusiKembali.barang', $barangCocok)
+                        ->orWhereHas('hilangs.barang', $barangCocok);
                 });
             });
 
@@ -101,13 +106,16 @@ class BastController extends Controller
             'basts' => [
                 'data' => $paginator->getCollection()->map(function (Bast $b) {
                     // The device rows of a BAST depend on its type (see Bast::lines()).
-                    $stays = $b->tipe === TipeBast::Penarikan
-                        ? $b->distribusiKembali
-                        : $b->distribusiSerah;
+                    $stays = match ($b->tipe) {
+                        TipeBast::Penarikan => $b->distribusiKembali,
+                        TipeBast::Kehilangan => $b->hilangs,
+                        default => $b->distribusiSerah,
+                    };
 
                     return [
                         'id' => $b->id,
-                        'nomor_bast' => $b->nomor_bast,
+                        // Null while a kehilangan letter has no number yet (the UI shows "Belum bernomor").
+                        'nomor_bast' => $b->nomorTampil(),
                         'tanggal' => $b->tanggal?->toDateString(),
                         'tipe' => $b->tipe->value,
                         'tipe_label' => $b->tipe->label(),
@@ -168,11 +176,7 @@ class BastController extends Controller
             return response()->json(['message' => 'BAST ini tidak dapat diubah lagi.'], 422);
         }
 
-        // Pihak Kesatu: users with role admin or teknisi.
-        $petugas = User::query()
-            ->role(['admin', 'teknisi'])
-            ->orderBy('name')
-            ->get(['id', 'name', 'nip', 'jabatan']);
+        $kehilangan = $bast->tipe === TipeBast::Kehilangan;
 
         // Pihak Kedua: active PICs of this BAST's perangkat daerah.
         $pics = Pic::query()
@@ -181,9 +185,9 @@ class BastController extends Controller
             ->get(['id', 'perangkat_daerah_id', 'user_id', 'nip', 'jabatan'])
             ->sortBy(fn (Pic $p) => $p->user->name);
 
-        return response()->json([
+        $umum = [
             'id' => $bast->id,
-            'nomor_bast' => $bast->nomor_bast,
+            'nomor_bast' => $bast->nomorTampil(),
             'tipe' => $bast->tipe->value,
             'tipe_label' => $bast->tipe->label(),
             'perangkat_daerah_nama' => $bast->perangkat_daerah_nama,
@@ -193,16 +197,46 @@ class BastController extends Controller
             'catatan' => $bast->catatan,
             // A change to the BAST data removes the uploaded file; the dialog warns about it.
             'ada_berkas' => $bast->file_path !== null,
+            'pihak_dua' => [
+                'nama' => $bast->pihak_dua_nama,
+                'nip' => $bast->pihak_dua_nip,
+                'jabatan' => $bast->pihak_dua_jabatan,
+            ],
+            'pic_id' => $bast->pic_id,
+            'pic_aktif' => $pics->contains('id', $bast->pic_id),
+            'pics' => $pics->map(fn (Pic $p) => [
+                'id' => $p->id,
+                'nama' => $p->user->name,
+                'nip' => $p->nip ?: $p->user->nip,
+                'jabatan' => $p->jabatan ?: $p->user->jabatan,
+            ])->values(),
+        ];
+
+        if ($kehilangan) {
+            // A kehilangan letter has no Pihak Kesatu; it has the loss date and the typed number instead.
+            return response()->json([
+                ...$umum,
+                'pihak_satu' => null,
+                'petugas_id' => null,
+                'petugas_aktif' => false,
+                'petugas' => [],
+                ...$this->dataNomorSurat($bast),
+            ]);
+        }
+
+        // Pihak Kesatu: users with role admin or teknisi.
+        $petugas = User::query()
+            ->role(['admin', 'teknisi'])
+            ->orderBy('name')
+            ->get(['id', 'name', 'nip', 'jabatan']);
+
+        return response()->json([
+            ...$umum,
             // The copies printed on the BAST now; only used when the chosen person is no longer listed.
             'pihak_satu' => [
                 'nama' => $bast->pihak_satu_nama,
                 'nip' => $bast->pihak_satu_nip,
                 'jabatan' => $bast->pihak_satu_jabatan,
-            ],
-            'pihak_dua' => [
-                'nama' => $bast->pihak_dua_nama,
-                'nip' => $bast->pihak_dua_nip,
-                'jabatan' => $bast->pihak_dua_jabatan,
             ],
             'petugas_id' => $bast->user_id,
             'petugas_aktif' => $petugas->contains('id', $bast->user_id),
@@ -211,14 +245,6 @@ class BastController extends Controller
                 'nama' => $u->name,
                 'nip' => $u->nip,
                 'jabatan' => $u->jabatan,
-            ])->values(),
-            'pic_id' => $bast->pic_id,
-            'pic_aktif' => $pics->contains('id', $bast->pic_id),
-            'pics' => $pics->map(fn (Pic $p) => [
-                'id' => $p->id,
-                'nama' => $p->user->name,
-                'nip' => $p->nip ?: $p->user->nip,
-                'jabatan' => $p->jabatan ?: $p->user->jabatan,
             ])->values(),
         ]);
     }
@@ -234,12 +260,15 @@ class BastController extends Controller
             throw ValidationException::withMessages(['bast' => $e->getMessage()]);
         }
 
+        // The service works on its own locked copy, so reload to see the saved number and file.
+        $bast->refresh();
+
         // The service removes the uploaded file when the data really changed.
-        $berkasDihapus = $adaBerkas && $bast->refresh()->file_path === null;
+        $berkasDihapus = $adaBerkas && $bast->file_path === null;
 
         Inertia::flash('toast', [
             'type' => $berkasDihapus ? 'info' : 'success',
-            'message' => 'BAST '.$bast->nomor_bast.' diperbarui.'
+            'message' => $bast->sebutan().' diperbarui.'
                 .($berkasDihapus ? ' Berkas yang sudah diunggah dihapus karena datanya berubah; unggah ulang berkas yang sesuai.' : ''),
         ]);
 
@@ -260,10 +289,12 @@ class BastController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => 'BAST '.$bast->nomor_bast.' dihapus. '
-                .($bast->tipe === TipeBast::Penarikan
-                    ? 'Perangkatnya kembali terpasang di perangkat daerah.'
-                    : 'Perangkatnya kembali ke gudang.'),
+            'message' => $bast->sebutan().' dihapus. '
+                .match ($bast->tipe) {
+                    TipeBast::Penarikan => 'Perangkatnya kembali terpasang di perangkat daerah.',
+                    TipeBast::Kehilangan => 'Perangkatnya kembali ke kondisi sebelum dilaporkan hilang.',
+                    default => 'Perangkatnya kembali ke gudang.',
+                },
         ]);
 
         // From the detail page the BAST no longer exists afterwards, so go to the list;
@@ -285,22 +316,40 @@ class BastController extends Controller
         // $user = request()->user();
         $user = Auth::user();
 
+        $kehilangan = $bast->tipe === TipeBast::Kehilangan;
+        $nomor = $kehilangan ? $this->dataNomorSurat($bast) : [];
+
         // The device rows depend on the BAST type (see Bast::lines()). A penyerahan row links to the
-        // penarikan BAST that pulled the device back (if any); a penarikan row links back to its penyerahan.
-        $stays = $bast->lines()
-            ->with([
-                'barang' => fn ($q) => $q->withTrashed()->with('kategoriBarang:id,nama,icon'),
-                'kondisiSerah:id,kondisi',
-                'kondisiKembali:id,kondisi',
-                'bastKembali:id,nomor_bast,file_path,closed_at',
-                'bastSerah:id,nomor_bast',
-            ])
-            ->orderBy('id')
-            ->get();
+        // penarikan BAST that pulled the device back, or to the kehilangan letter that closed it (if any);
+        // a penarikan row links back to its penyerahan. A kehilangan letter builds its rows from the
+        // loss rows instead (barisKehilangan), because its stays stay open until the letter is Selesai.
+        $stays = $kehilangan
+            ? collect()
+            : $bast->lines()
+                ->with([
+                    'barang' => fn ($q) => $q->withTrashed()->with('kategoriBarang:id,nama,icon'),
+                    'kondisiSerah:id,kondisi',
+                    'kondisiKembali:id,kondisi',
+                    'bastKembali:id,nomor_bast,nomor_sementara,tipe,file_path,closed_at',
+                    'bastSerah:id,nomor_bast',
+                ])
+                ->orderBy('id')
+                ->get();
+
+        // Penyerahan: the loss rows of the devices that a kehilangan letter closed (found or still missing).
+        $hilangPerStay = $bast->tipe === TipeBast::Penyerahan
+            ? BarangHilang::query()
+                ->whereIn('distribusi_barang_id', $stays->pluck('id'))
+                ->whereNotNull('bast_id')
+                ->with('kondisiDitemukan:id,kondisi')
+                ->get()
+                ->keyBy('distribusi_barang_id')
+            : collect();
 
         return [
             'id' => $bast->id,
-            'nomor_bast' => $bast->nomor_bast,
+            // Null while a kehilangan letter has no number yet.
+            'nomor_bast' => $bast->nomorTampil(),
             'tanggal' => $bast->tanggal?->toDateString(),
             'tipe' => $bast->tipe->value,
             'tipe_label' => $bast->tipe->label(),
@@ -315,14 +364,15 @@ class BastController extends Controller
             'bisa_ganti_file_selesai' => $bast->bisaGantiFileSelesai(),
             'bisa_diselesaikan' => $bast->bisaDiselesaikan(),
             // Penyerahan devices whose kondisi is not Baik: finishing is blocked while any exist.
-            // Empty for penarikan and for a BAST that is already selesai.
+            // Empty for penarikan, kehilangan and for a BAST that is already selesai.
             'bukan_baik' => $bast->masihDraft()
                 ? app(BastFileService::class)->perangkatBukanBaik($bast)
                 : [],
             'tempat' => $bast->tempat,
             'catatan' => $bast->catatan,
             'perangkat_daerah_nama' => $bast->perangkat_daerah_nama,
-            'pihak_satu' => [
+            // A kehilangan letter has no Pihak Kesatu.
+            'pihak_satu' => $kehilangan ? null : [
                 'nama' => $bast->pihak_satu_nama,
                 'nip' => $bast->pihak_satu_nip,
                 'jabatan' => $bast->pihak_satu_jabatan,
@@ -332,6 +382,14 @@ class BastController extends Controller
                 'nip' => $bast->pihak_dua_nip,
                 'jabatan' => $bast->pihak_dua_jabatan,
             ],
+            // Kehilangan only (null for the other types): loss date, number state and the number hint
+            // parts for the upload dialog.
+            'tanggal_hilang' => $nomor['tanggal_hilang'] ?? null,
+            'nomor_urut' => $nomor['nomor_urut'] ?? null,
+            'nomor_belum_diisi' => (bool) ($nomor['nomor_sementara'] ?? false),
+            'nomor_awalan' => $nomor['nomor_awalan'] ?? null,
+            'nomor_akhiran' => $nomor['nomor_akhiran'] ?? null,
+            'tahun_surat' => $nomor['tahun_surat'] ?? null,
             // The storage path stays private; only descriptive fields are sent.
             'file' => $bast->file_path !== null
                 ? [
@@ -364,41 +422,147 @@ class BastController extends Controller
                     'oleh' => $bast->penutup?->name,
                 ]
                 : null,
-            'perangkat' => $stays->map(fn (DistribusiBarang $s) => [
-                'id' => $s->id,
-                'barang_id' => $s->barang_id,
-                'nama' => $s->barang?->nama ?? '-',
-                'kategori_nama' => $s->barang?->kategoriBarang?->nama,
-                'kategori_icon' => $s->barang?->kategoriBarang?->icon,
-                'serial' => $s->barang?->serial,
-                'kode' => $s->barang?->kode,
-                'kondisi_serah' => $s->kondisiSerah?->kondisi,
-                'kondisi_kembali' => $s->kondisiKembali?->kondisi,
-                'tanggal_serah' => $s->tanggal_serah?->toDateString(),
-                'tanggal_kembali' => $s->tanggal_kembali?->toDateString(),
-                'lokasi_penempatan' => $s->lokasi_penempatan,
-                'koordinat' => $this->koordinat($s->long_lat),
-                'catatan' => $s->catatan,
-                                // On a penyerahan BAST: the penarikan BAST that pulled this device back, with its
-                // status (a draft penarikan can still be deleted, so the page shows it as such).
-                'ditarik' => $bast->tipe === TipeBast::Penyerahan && $s->bastKembali
-                    ? [
-                        'bast_id' => $s->bastKembali->id,
-                        'nomor_bast' => $s->bastKembali->nomor_bast,
-                        'tanggal' => $s->tanggal_kembali?->toDateString(),
-                        'status' => $s->bastKembali->status()->value,
-                        'status_label' => $s->bastKembali->status()->label(),
+            'perangkat' => $kehilangan
+                ? $this->barisKehilangan($bast)
+                : $stays->map(function (DistribusiBarang $s) use ($bast, $hilangPerStay) {
+                    $penutup = $s->bastKembali;
+                    $hilang = $hilangPerStay->get($s->id);
+
+                    return [
+                        'id' => $s->id,
+                        'barang_id' => $s->barang_id,
+                        'nama' => $s->barang?->nama ?? '-',
+                        'kategori_nama' => $s->barang?->kategoriBarang?->nama,
+                        'kategori_icon' => $s->barang?->kategoriBarang?->icon,
+                        'serial' => $s->barang?->serial,
+                        'kode' => $s->barang?->kode,
+                        'kondisi_serah' => $s->kondisiSerah?->kondisi,
                         'kondisi_kembali' => $s->kondisiKembali?->kondisi,
-                    ]
-                    : null,
-                // On a penarikan BAST: the penyerahan BAST this device came from.
-                'bast_serah' => $bast->tipe === TipeBast::Penarikan && $s->bastSerah
-                    ? [
-                        'bast_id' => $s->bastSerah->id,
-                        'nomor_bast' => $s->bastSerah->nomor_bast,
-                    ]
-                    : null,
-            ])->values(),
+                        'tanggal_serah' => $s->tanggal_serah?->toDateString(),
+                        'tanggal_kembali' => $s->tanggal_kembali?->toDateString(),
+                        'lokasi_penempatan' => $s->lokasi_penempatan,
+                        'koordinat' => $this->koordinat($s->long_lat),
+                        'catatan' => $s->catatan,
+                        // On a penyerahan BAST: the penarikan BAST that pulled this device back, with its
+                        // status (a draft penarikan can still be deleted, so the page shows it as such).
+                        'ditarik' => $bast->tipe === TipeBast::Penyerahan && $penutup?->tipe === TipeBast::Penarikan
+                            ? [
+                                'bast_id' => $penutup->id,
+                                'nomor_bast' => $penutup->nomor_bast,
+                                'tanggal' => $s->tanggal_kembali?->toDateString(),
+                                'status' => $penutup->status()->value,
+                                'status_label' => $penutup->status()->label(),
+                                'kondisi_kembali' => $s->kondisiKembali?->kondisi,
+                            ]
+                            : null,
+                        // On a penyerahan BAST: the Selesai kehilangan letter that closed this device, with the
+                        // loss date and whether the device has been found again since.
+                        'hilang' => $bast->tipe === TipeBast::Penyerahan && $penutup?->tipe === TipeBast::Kehilangan
+                            ? [
+                                'bast_id' => $penutup->id,
+                                'nomor_bast' => $penutup->nomorTampil(),
+                                'tanggal' => $s->tanggal_kembali?->toDateString(),
+                                'status' => $penutup->statusDasar()->value,
+                                'status_label' => $penutup->statusDasar()->label(),
+                                'ditemukan' => $hilang !== null && $hilang->aktif === null,
+                                'ditemukan_at' => $hilang?->ditemukan_at?->toDateString(),
+                                'kondisi_ditemukan' => $hilang?->kondisiDitemukan?->kondisi,
+                            ]
+                            : null,
+                        // On a penarikan BAST: the penyerahan BAST this device came from.
+                        'bast_serah' => $bast->tipe === TipeBast::Penarikan && $s->bastSerah
+                            ? [
+                                'bast_id' => $s->bastSerah->id,
+                                'nomor_bast' => $s->bastSerah->nomor_bast,
+                            ]
+                            : null,
+                    ];
+                })->values(),
+        ];
+    }
+
+    /**
+     * Device rows of a kehilangan letter, built from its loss rows. The row has the same keys as the
+     * other types plus lokasi (the copy made when the loss was recorded), kronologi, the loss date and
+     * `kejadian` (still missing, or found again with the date and the new kondisi).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function barisKehilangan(Bast $bast): array
+    {
+        return $bast->hilangs()
+            ->with([
+                'barang.kategoriBarang:id,nama,icon',
+                'kondisiDitemukan:id,kondisi',
+                'distribusiBarang.kondisiSerah:id,kondisi',
+                'distribusiBarang.bastSerah:id,nomor_bast',
+            ])
+            ->orderBy('id')
+            ->get()
+            ->map(function (BarangHilang $h): array {
+                $s = $h->distribusiBarang;
+
+                return [
+                    'id' => $h->id,
+                    'barang_id' => $h->barang_id,
+                    'nama' => $h->barang?->nama ?? '-',
+                    'kategori_nama' => $h->barang?->kategoriBarang?->nama,
+                    'kategori_icon' => $h->barang?->kategoriBarang?->icon,
+                    'serial' => $h->barang?->serial,
+                    'kode' => $h->barang?->kode,
+                    'kondisi_serah' => $s?->kondisiSerah?->kondisi,
+                    'kondisi_kembali' => null,
+                    'tanggal_serah' => $s?->tanggal_serah?->toDateString(),
+                    'tanggal_kembali' => null,
+                    'lokasi_penempatan' => $s?->lokasi_penempatan,
+                    'koordinat' => $this->koordinat($s?->long_lat),
+                    'catatan' => $s?->catatan,
+                    'ditarik' => null,
+                    'hilang' => null,
+                    'bast_serah' => $s?->bastSerah
+                        ? ['bast_id' => $s->bastSerah->id, 'nomor_bast' => $s->bastSerah->nomor_bast]
+                        : null,
+                    'lokasi' => $h->lokasi,
+                    'kronologi' => $h->kronologi,
+                    'tanggal_hilang' => $h->tanggal_hilang?->toDateString(),
+                    'kejadian' => [
+                        'ditemukan' => $h->aktif === null,
+                        'ditemukan_at' => $h->ditemukan_at?->toDateString(),
+                        'kondisi_ditemukan' => $h->kondisiDitemukan?->kondisi,
+                    ],
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /** The loss date of a kehilangan letter: one value for the whole letter (null if it has no devices). */
+    private function tanggalHilang(Bast $bast): ?string
+    {
+        $tanggal = $bast->hilangs()->min('tanggal_hilang');
+
+        return $tanggal !== null ? Carbon::parse($tanggal)->toDateString() : null;
+    }
+
+    /**
+     * Fields of the kehilangan edit dialog: loss date, the typed counter and the hint parts of the
+     * number (before and after the counter; "{tahun}" stands for the year of the signing date).
+     *
+     * @return array<string, mixed>
+     */
+    private function dataNomorSurat(Bast $bast): array
+    {
+        $pd = PerangkatDaerah::query()->withTrashed()->find($bast->perangkat_daerah_id);
+        $bagian = app(NomorSuratKehilangan::class)->bagian($pd?->kode_surat);
+
+        return [
+            'tanggal_hilang' => $this->tanggalHilang($bast),
+            'nomor_urut' => $bast->nomor_urut,
+            'nomor_sementara' => (bool) $bast->nomor_sementara,
+            'kode_surat' => $pd?->kode_surat,
+            'tahun_surat' => $bast->tanggal?->year,
+            'nomor_awalan' => $bagian['awalan'] ?? null,
+            'nomor_akhiran' => $bagian['akhiran'] ?? null,
         ];
     }
 

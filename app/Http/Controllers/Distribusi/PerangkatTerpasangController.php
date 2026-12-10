@@ -47,6 +47,11 @@ class PerangkatTerpasangController extends Controller
         $kondisi = $request->integer('kondisi') ?: null;
         $pd = $request->integer('pd') ?: null;
         $bastId = $request->integer('bast') ?: null;
+        $suratId = $request->integer('surat') ?: null;
+        // Narrows the list to the devices of one kehilangan letter ("Lihat Barang" in the BAST list).
+        $surat = $suratId
+            ? Bast::query()->where('tipe', \App\Enums\TipeBast::Kehilangan->value)->find($suratId)
+            : null;
 
         $query = DistribusiBarang::query()
             ->aktif()
@@ -61,6 +66,10 @@ class PerangkatTerpasangController extends Controller
             ])
             ->when($pd, fn ($qb) => $qb->where('distribusi_barangs.perangkat_daerah_id', $pd))
             ->when($bastId, fn ($qb) => $qb->where('distribusi_barangs.bast_serah_id', $bastId))
+            ->when($surat, fn ($qb) => $qb->whereIn(
+                'distribusi_barangs.id',
+                BarangHilang::query()->where('bast_id', $surat->id)->where('aktif', 1)->select('distribusi_barang_id'),
+            ))
             ->when($kategori, fn ($qb) => $qb->whereHas(
                 'barang',
                 fn ($b) => $b->where('kategori_barang_id', $kategori),
@@ -183,6 +192,7 @@ class PerangkatTerpasangController extends Controller
                 'kondisi' => $kondisi ? (string) $kondisi : '',
                 'pd' => $pd ? (string) $pd : '',
                 'bast' => $bastId ? (string) $bastId : '',
+                'surat' => $surat ? (string) $surat->id : '',
                 'sort' => $sort,
                 'dir' => $dir,
             ],
@@ -190,6 +200,8 @@ class PerangkatTerpasangController extends Controller
             'bastInfo' => $bastId
                 ? Bast::query()->select('id', 'nomor_bast')->find($bastId)?->only(['id', 'nomor_bast'])
                 : null,
+            // Same for a kehilangan letter; nomor_bast is null while the letter has no number yet.
+            'suratInfo' => $surat ? ['id' => $surat->id, 'nomor_bast' => $surat->nomorTampil()] : null,
             'kategoriOptions' => KategoriBarang::query()
                 ->nonConsumable()
                 ->orderBy('nama')
