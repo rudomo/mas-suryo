@@ -17,7 +17,7 @@
         bast,
     }: {
         open?: boolean;
-        bast: { id: number; nomor_bast: string };
+        bast: { id: number; nomor_bast: string | null };
     } = $props();
 </script>
 
@@ -28,7 +28,7 @@
             <DialogDescription>
                 Berkas bertanda tangan pada
                 <span class="font-mono font-medium break-all">
-                    {bast.nomor_bast}
+                    {bast.nomor_bast ?? "surat belum bernomor"}
                 </span>
                 dihapus dan BAST kembali menjadi draft. Berkas dihapus permanen,
                 tidak masuk log.

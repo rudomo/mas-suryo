@@ -23,7 +23,12 @@
     }: {
         bast: {
             id: number;
-            nomor_bast: string;
+            /** Null while a kehilangan letter has no number yet. */
+            nomor_bast: string | null;
+            tipe?: "penyerahan" | "penarikan" | "kehilangan";
+            nomor_awalan?: string | null;
+            nomor_akhiran?: string | null;
+            tahun_surat?: number | null;
             status: "draft" | "terunggah" | "selesai" | "kadaluarsa";
             bisa_unggah_file: boolean;
             bisa_hapus_file: boolean;

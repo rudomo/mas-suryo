@@ -114,6 +114,7 @@
         pdOptions,
         pasangOptions = null,
         bastInfo = null,
+        suratInfo = null,
     }: {
         stays: {
             data: Stay[];
@@ -127,6 +128,7 @@
             kondisi: string;
             pd: string;
             bast: string;
+            surat: string;
             sort: SortKey;
             dir: "asc" | "desc";
         };
@@ -135,6 +137,8 @@
         pdOptions: PdOption[];
         pasangOptions?: PasangOptions | null;
         bastInfo?: { id: number; nomor_bast: string } | null;
+        /** nomor_bast is null while the letter has no number yet. */
+        suratInfo?: { id: number; nomor_bast: string | null } | null;
     } = $props();
 
     const canPasang = $derived(
@@ -192,6 +196,9 @@
         if (kategoriFilter !== "all") params.kategori = kategoriFilter;
         if (kondisiFilter !== "all") params.kondisi = kondisiFilter;
         if (pdFilter !== "all") params.pd = pdFilter;
+        // Keep the narrowing to one BAST or kehilangan letter while searching, sorting or paging.
+        if (filters.bast !== "") params.bast = filters.bast;
+        if (filters.surat !== "") params.surat = filters.surat;
         if (sortKey !== "nama" || sortDir !== "asc") {
             params.sort = sortKey;
             params.dir = sortDir;
@@ -485,6 +492,33 @@
                 <span class="font-mono font-semibold break-all">
                     {bastInfo.nomor_bast}
                 </span>
+                <span class="text-muted-foreground">
+                    · hanya yang masih terpasang.
+                </span>
+            </p>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onclick={() => router.get(index().url)}
+            >
+                Tampilkan semua
+            </Button>
+        </div>
+    {/if}
+    {#if suratInfo}
+        <div
+            class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-4 py-3 text-sm shadow-xs"
+        >
+            <p class="min-w-0">
+                Perangkat pada surat kehilangan
+                {#if suratInfo.nomor_bast}
+                    <span class="font-mono font-semibold break-all">
+                        {suratInfo.nomor_bast}
+                    </span>
+                {:else}
+                    <span class="font-semibold italic">Belum bernomor</span>
+                {/if}
                 <span class="text-muted-foreground">
                     · hanya yang masih terpasang.
                 </span>

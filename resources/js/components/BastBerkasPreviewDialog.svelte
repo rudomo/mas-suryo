@@ -18,7 +18,7 @@
         open?: boolean;
         bast: {
             id: number;
-            nomor_bast: string;
+            nomor_bast: string | null;
             file: {
                 nama: string | null;
                 mime: string | null;
@@ -39,7 +39,8 @@
         <DialogHeader>
             <DialogTitle>Berkas BAST</DialogTitle>
             <DialogDescription class="break-all">
-                {bast.file?.nama ?? "-"} · {bast.nomor_bast}
+                {bast.file?.nama ?? "-"} · {bast.nomor_bast ??
+                    "Surat belum bernomor"}
             </DialogDescription>
         </DialogHeader>
 
@@ -49,7 +50,7 @@
             {:else if gambar}
                 <img
                     src={alamat}
-                    alt="Berkas BAST {bast.nomor_bast}"
+                    alt="Berkas BAST {bast.nomor_bast ?? 'belum bernomor'}"
                     class="mx-auto h-auto max-w-full rounded-md border bg-white"
                 />
             {:else}
