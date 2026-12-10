@@ -58,6 +58,12 @@
                         Semua perangkat di BAST ini kembali terpasang di
                         perangkat daerah.
                     </li>
+                {:else if bast?.tipe === "kehilangan"}
+                    <li>
+                        Semua perangkat di surat ini kembali ke kondisi sebelum
+                        dilaporkan hilang dan tetap terpasang di perangkat
+                        daerah.
+                    </li>
                 {:else}
                     <li>Semua perangkat di BAST ini dikembalikan ke gudang.</li>
                 {/if}

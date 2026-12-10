@@ -55,14 +55,17 @@
     import BastHapusDialog from "@/components/BastHapusDialog.svelte";
     import Package from "@lucide/svelte/icons/package";
     import { index as terpasangIndex } from "@/routes/distribusi/terpasang";
+    import { index as hilangLogIndex } from "@/routes/log/perangkat_hilang";
     import { can } from "@/lib/can";
 
     type SortKey = "tanggal" | "tipe" | "pd" | "pic" | "status";
+    type TipeKey = "penyerahan" | "penarikan" | "kehilangan";
     type BastRow = {
         id: number;
-        nomor_bast: string;
+        /** Null while a kehilangan letter has no number yet. */
+        nomor_bast: string | null;
         tanggal: string | null;
-        tipe: "penyerahan" | "penarikan";
+        tipe: TipeKey;
         tipe_label: string;
         status: "draft" | "terunggah" | "selesai" | "kadaluarsa";
         status_label: string;
@@ -78,6 +81,41 @@
     type ValueOption = { value: string; label: string };
     type PdOption = { id: number; nama: string };
 
+    const ALASAN_KADALUARSA = "BAST sudah kadaluarsa";
+
+    /** Text for dialogs and aria labels: the number, or a plain name while the letter has none. */
+    function sebutan(row: BastRow): string {
+        return row.nomor_bast ?? "Surat kehilangan (belum bernomor)";
+    }
+
+    function kadaluarsa(row: BastRow): boolean {
+        return row.status === "kadaluarsa";
+    }
+
+    /** "Lihat Barang" is only for penyerahan and kehilangan, and never for a Kadaluarsa BAST. */
+    function barangDisabled(row: BastRow): boolean {
+        return row.tipe === "penarikan" || kadaluarsa(row);
+    }
+
+    function lihatBarang(row: BastRow) {
+        if (row.tipe === "penyerahan") {
+            router.visit(terpasangIndex({ query: { bast: row.id } }).url);
+
+            return;
+        }
+
+        if (row.tipe === "kehilangan") {
+            // Not finished yet: the devices are still installed. Finished: they live in the Log.
+            if (row.status === "selesai" && row.nomor_bast) {
+                router.visit(
+                    hilangLogIndex({ query: { q: row.nomor_bast } }).url,
+                );
+            } else {
+                router.visit(terpasangIndex({ query: { surat: row.id } }).url);
+            }
+        }
+    }
+
     /* ---------- edit / hapus draft ---------- */
     const canUpdate = $derived(can("bast.update"));
     const canDelete = $derived(can("bast.delete_draft"));
@@ -89,7 +127,7 @@
         id: number;
         nomor_bast: string;
         ada_berkas: boolean;
-        tipe: "penyerahan" | "penarikan";
+        tipe: TipeKey;
     } | null>(null);
 
     /* ---------- upload berkas (hanya unggahan pertama; selebihnya di halaman detail) ---------- */
@@ -259,6 +297,26 @@
     }
 </script>
 
+{#snippet alasanKadaluarsa(row: BastRow)}
+    {#if kadaluarsa(row)}
+        <span class="text-xs font-normal text-muted-foreground">
+            {ALASAN_KADALUARSA}
+        </span>
+    {/if}
+{/snippet}
+
+{#snippet nomorBast(row: BastRow, extra: string)}
+    {#if row.nomor_bast}
+        <span class="font-mono text-xs font-semibold {extra}">
+            {row.nomor_bast}
+        </span>
+    {:else}
+        <span class="text-xs font-semibold text-muted-foreground italic">
+            Belum bernomor
+        </span>
+    {/if}
+{/snippet}
+
 {#snippet rowActions(row: BastRow)}
     <DropdownMenu>
         <DropdownMenuTrigger>
@@ -267,7 +325,7 @@
                     {...props}
                     variant="ghost"
                     size="icon"
-                    aria-label="Aksi untuk {row.nomor_bast}"
+                    aria-label="Aksi untuk {sebutan(row)}"
                 >
                     <Ellipsis />
                 </Button>
@@ -284,14 +342,14 @@
             {#if can("distribusi.view")}
                 <DropdownMenuItem
                     class="gap-2.5 rounded-lg px-3 py-2"
-                    disabled={row.tipe !== "penyerahan"}
-                    onSelect={() =>
-                        router.visit(
-                            terpasangIndex({ query: { bast: row.id } }).url,
-                        )}
+                    disabled={barangDisabled(row)}
+                    onSelect={() => lihatBarang(row)}
                 >
                     <Package />
-                    Lihat Barang
+                    <div class="flex flex-col">
+                        <span>Lihat Barang</span>
+                        {@render alasanKadaluarsa(row)}
+                    </div>
                 </DropdownMenuItem>
             {/if}
             {#if tampilUnggah(row)}
@@ -302,7 +360,7 @@
                         if (row.status === "draft") {
                             uploadTarget = {
                                 id: row.id,
-                                nomor_bast: row.nomor_bast,
+                                nomor_bast: sebutan(row),
                             };
                             uploadOpen = true;
                         } else {
@@ -322,25 +380,28 @@
             {#if canUpdate}
                 <DropdownMenuItem
                     class="gap-2.5 rounded-lg px-3 py-2"
-                    disabled={!row.bisa_diubah}
+                    disabled={!row.bisa_diubah || kadaluarsa(row)}
                     onSelect={() => {
                         editId = row.id;
                         editOpen = true;
                     }}
                 >
                     <Pencil />
-                    Edit
+                    <div class="flex flex-col">
+                        <span>Edit</span>
+                        {@render alasanKadaluarsa(row)}
+                    </div>
                 </DropdownMenuItem>
             {/if}
             {#if canDelete}
                 <DropdownMenuItem
                     variant="destructive"
                     class="gap-2.5 rounded-lg px-3 py-2"
-                    disabled={!row.bisa_dihapus}
+                    disabled={!row.bisa_dihapus || kadaluarsa(row)}
                     onSelect={() => {
                         hapusTarget = {
                             id: row.id,
-                            nomor_bast: row.nomor_bast,
+                            nomor_bast: sebutan(row),
                             ada_berkas: row.ada_berkas,
                             tipe: row.tipe,
                         };
@@ -348,7 +409,10 @@
                     }}
                 >
                     <Trash2 />
-                    Hapus
+                    <div class="flex flex-col">
+                        <span>Hapus</span>
+                        {@render alasanKadaluarsa(row)}
+                    </div>
                 </DropdownMenuItem>
             {/if}
         </DropdownMenuContent>
@@ -569,10 +633,11 @@
                 {#each basts.data as row (row.id)}
                     <TableRow>
                         <TableCell class="px-3 whitespace-normal">
-                            <div
-                                class="font-mono text-xs font-semibold [overflow-wrap:anywhere]"
-                            >
-                                {row.nomor_bast}
+                            <div>
+                                {@render nomorBast(
+                                    row,
+                                    "[overflow-wrap:anywhere]",
+                                )}
                             </div>
                             <div class="text-xs text-muted-foreground">
                                 {formatTanggal(row.tanggal)}
@@ -635,51 +700,6 @@
     </div>
 
     <!-- Mobile cards -->
-    <!-- <div class="space-y-3 lg:hidden">
-        {#each basts.data as row (row.id)}
-            <div class="rounded-2xl border bg-card p-3 shadow-xs">
-                <div class="flex items-start justify-between gap-2">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <TipeBastBadge tipe={row.tipe} label={row.tipe_label} />
-                        <StatusBastBadge
-                            status={row.status}
-                            label={row.status_label}
-                        />
-                    </div>
-                    <div class="-mt-1 -mr-1 shrink-0">
-                        {@render rowActions(row)}
-                    </div>
-                </div>
-                <p class="mt-2 font-mono text-xs font-semibold break-all">
-                    {row.nomor_bast}
-                </p>
-                <p class="text-xs text-muted-foreground">
-                    {formatTanggal(row.tanggal)}
-                </p>
-                <p class="mt-2 text-sm leading-snug font-semibold">
-                    {row.perangkat_daerah_nama}
-                </p>
-                <p class="text-xs text-muted-foreground">
-                    PIC: {row.pic_nama}
-                </p>
-                <p class="text-xs">
-                    {@render phone(row.pic_telp)}
-                </p>
-                <p class="mt-2 text-xs font-semibold">
-                    {row.jumlah_barang} perangkat
-                </p>
-            </div>
-        {:else}
-            <p
-                class="rounded-2xl border bg-card py-10 text-center text-sm text-muted-foreground"
-            >
-                {emptyText}
-            </p>
-        {/each}
-    </div> -->
-
-    <!-- ++++++++++++++++++++++++++++ -->
-    <!-- Mobile cards -->
     <div class="space-y-3 lg:hidden">
         {#each basts.data as row (row.id)}
             <div class="rounded-2xl border bg-card p-3 shadow-xs">
@@ -702,10 +722,8 @@
                                 label={row.status_label}
                             />
                         </div>
-                        <p
-                            class="mt-2 font-mono text-xs font-semibold break-all"
-                        >
-                            {row.nomor_bast}
+                        <p class="mt-2">
+                            {@render nomorBast(row, "break-all")}
                         </p>
                         <p class="text-xs text-muted-foreground">
                             {formatTanggal(row.tanggal)}
@@ -756,7 +774,6 @@
             </p>
         {/each}
     </div>
-    <!-- +++++++++++++++++++ -->
     <DataPagination total={basts.total} bind:page bind:perPage />
     <BastEditDialog bind:open={editOpen} bastId={editId} />
     <BastHapusDialog bind:open={hapusOpen} bast={hapusTarget} />
