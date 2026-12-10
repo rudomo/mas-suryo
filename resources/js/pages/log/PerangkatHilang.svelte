@@ -136,6 +136,7 @@
     let page = $state(hilangs.current_page);
     let perPage = $state(hilangs.per_page);
     let filtersOpen = $state(filters.di !== "" || filters.status !== "");
+    let expandedId = $state<number | null>(null);
 
     const activeFilterCount = $derived(
         [diFilter !== "all", statusFilter !== "all"].filter(Boolean).length,
@@ -537,50 +538,74 @@
     <div class="space-y-3 lg:hidden">
         {#each hilangs.data as row (row.id)}
             <div class="rounded-2xl border bg-card p-3 shadow-xs">
-                <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                        <p
-                            class="text-sm leading-snug font-semibold [overflow-wrap:anywhere]"
-                        >
-                            {row.barang_nama}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            {row.kategori_nama ?? "-"}
-                        </p>
-                    </div>
-                    <div class="-mt-1 -mr-1 shrink-0">
-                        {@render rowActions(row)}
-                    </div>
+                <div class="flex items-start gap-2">
+                    <button
+                        type="button"
+                        class="flex min-w-0 flex-1 items-start gap-3 text-left"
+                        aria-expanded={expandedId === row.id}
+                        onclick={() =>
+                            (expandedId =
+                                expandedId === row.id ? null : row.id)}
+                    >
+                        <div class="min-w-0 flex-1">
+                            <p
+                                class="text-sm leading-snug font-semibold [overflow-wrap:anywhere]"
+                            >
+                                {row.barang_nama}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                {row.kategori_nama ?? "-"}
+                            </p>
+                            <div class="mt-2 flex flex-wrap items-start gap-2">
+                                {@render statusInfo(row)}
+                                <!-- 
+                                <span
+                                    class="text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                                >
+                                    {row.hilang_di}
+                                </span> -->
+                            </div>
+                        </div>
+                    </button>
+                    {@render rowActions(row)}
                 </div>
 
-                <div class="mt-2">
-                    {@render statusInfo(row)}
-                </div>
-
-                <dl class="mt-3 grid gap-2.5 border-t pt-3 text-xs">
-                    <div class="flex flex-col gap-0.5">
-                        <dt class="text-muted-foreground">Serial / Kode</dt>
-                        <dd
-                            class="font-mono font-medium [overflow-wrap:anywhere]"
-                        >
-                            SN: {row.barang_serial ?? "-"}
-                            <br />
-                            Kode: {row.barang_kode ?? "-"}
-                        </dd>
-                    </div>
-                    <div class="flex flex-col gap-0.5">
-                        <dt class="text-muted-foreground">Hilang di</dt>
-                        <dd class="font-medium [overflow-wrap:anywhere]">
-                            {row.hilang_di_nama ?? row.hilang_di}
-                        </dd>
-                    </div>
-                    <div class="flex flex-col gap-0.5">
-                        <dt class="text-muted-foreground">Tanggal Hilang</dt>
-                        <dd class="font-medium">
-                            {fmtDate(row.tanggal_hilang)}
-                        </dd>
-                    </div>
-                </dl>
+                {#if expandedId === row.id}
+                    <dl class="mt-3 grid gap-2.5 border-t pt-3 text-xs">
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">Serial Number</dt>
+                            <dd class="font-mono font-medium break-all">
+                                {row.barang_serial ?? "-"}
+                            </dd>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">Kode Barang</dt>
+                            <dd class="font-mono font-medium break-all">
+                                {row.barang_kode ?? "-"}
+                            </dd>
+                        </div>
+                        {#if row.hilang_di_nama}
+                            <div class="flex flex-col gap-1">
+                                <dt class="text-muted-foreground">
+                                    Perangkat Daerah
+                                </dt>
+                                <dd
+                                    class="font-medium [overflow-wrap:anywhere]"
+                                >
+                                    {row.hilang_di_nama}
+                                </dd>
+                            </div>
+                        {/if}
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">
+                                Tanggal Hilang
+                            </dt>
+                            <dd class="font-medium">
+                                {fmtDate(row.tanggal_hilang)}
+                            </dd>
+                        </div>
+                    </dl>
+                {/if}
             </div>
         {:else}
             <p
