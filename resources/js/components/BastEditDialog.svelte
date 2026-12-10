@@ -32,8 +32,9 @@
     };
     type EditData = {
         id: number;
-        nomor_bast: string;
-        tipe: "penyerahan" | "penarikan";
+        /** Null while a kehilangan letter has no number yet. */
+        nomor_bast: string | null;
+        tipe: "penyerahan" | "penarikan" | "kehilangan";
         tipe_label: string;
         perangkat_daerah_nama: string;
         jumlah_barang: number;
@@ -41,7 +42,8 @@
         tempat: string | null;
         catatan: string | null;
         ada_berkas: boolean;
-        pihak_satu: Pihak;
+        /** Null for a kehilangan letter (it has no Pihak Kesatu). */
+        pihak_satu: Pihak | null;
         pihak_dua: Pihak;
         petugas_id: number | null;
         petugas_aktif: boolean;
@@ -49,6 +51,14 @@
         pic_id: number | null;
         pic_aktif: boolean;
         pics: Orang[];
+        /* Kehilangan only (absent on the other types). */
+        tanggal_hilang?: string | null;
+        nomor_urut?: number | null;
+        nomor_sementara?: boolean;
+        kode_surat?: string | null;
+        tahun_surat?: number | null;
+        nomor_awalan?: string | null;
+        nomor_akhiran?: string | null;
     };
 
     let {
@@ -66,6 +76,12 @@
 
     let petugas = $state("");
     let pic = $state("");
+    // Kept in state so the number hint follows the signing date and the typed counter.
+    let tanggalSurat = $state("");
+    let nomorUrut = $state("");
+
+    const kehilangan = $derived(data?.tipe === "kehilangan");
+    const hariIni = new Date().toLocaleDateString("sv-SE"); // yyyy-mm-dd, local time
 
     // Every time the dialog opens, load the current values of this BAST.
     $effect(() => {
@@ -108,6 +124,8 @@
             data = body as EditData;
             petugas = String(body.petugas_id ?? "");
             pic = String(body.pic_id ?? "");
+            tanggalSurat = body.tanggal ?? "";
+            nomorUrut = body.nomor_urut != null ? String(body.nomor_urut) : "";
         } catch {
             if (token === loadToken) {
                 loadError =
@@ -133,7 +151,7 @@
         daftar: Orang[],
         id: number | null,
         aktif: boolean,
-        salinan: Pihak,
+        salinan: Pihak | null,
     ): Opsi[] {
         const hasil: Opsi[] = daftar.map((o) => ({
             value: String(o.id),
@@ -143,7 +161,7 @@
             jabatan: o.jabatan,
         }));
 
-        if (id !== null && !aktif) {
+        if (id !== null && !aktif && salinan) {
             hasil.unshift({
                 value: String(id),
                 label: `${salinan.nama} (nonaktif)`,
@@ -195,32 +213,44 @@
 
         return hasil;
     });
-</script>
 
-<!-- {#snippet orangInfo(o: Opsi | null)}
-    {#if o}
-        <dl class="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2 hidden">
-            <div>
-                <dt class="text-muted-foreground">NIP</dt>
-                <dd class="font-mono font-medium">{o.nip || "-"}</dd>
-            </div>
-            <div>
-                <dt class="text-muted-foreground">Jabatan</dt>
-                <dd class="font-medium">{o.jabatan || "-"}</dd>
-            </div>
-        </dl>
-    {/if}
-{/snippet} -->
+    /** The full letter number as it will be saved; the year follows the signing date field. */
+    const nomorLengkap = $derived.by(() => {
+        if (!data || data.nomor_awalan == null || data.nomor_akhiran == null) {
+            return null;
+        }
+
+        const tahun =
+            tanggalSurat.slice(0, 4) || String(data.tahun_surat ?? "…");
+
+        return `${data.nomor_awalan}${nomorUrut || "…"}${data.nomor_akhiran.replace("{tahun}", tahun)}`;
+    });
+
+    function saringAngka(event: Event & { currentTarget: HTMLInputElement }) {
+        const bersih = event.currentTarget.value.replace(/\D/g, "").slice(0, 5);
+
+        event.currentTarget.value = bersih;
+        nomorUrut = bersih;
+    }
+</script>
 
 <Dialog bind:open>
     <DialogContent
         class="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-2xl"
     >
         <DialogHeader>
-            <DialogTitle>Edit BAST</DialogTitle>
+            <DialogTitle>
+                {kehilangan ? "Edit Surat Kehilangan" : "Edit BAST"}
+            </DialogTitle>
             <DialogDescription>
                 {#if data}
-                    <span class="font-mono break-all">{data.nomor_bast}</span>
+                    {#if data.nomor_bast}
+                        <span class="font-mono break-all">
+                            {data.nomor_bast}
+                        </span>
+                    {:else}
+                        <span class="italic">Belum bernomor</span>
+                    {/if}
                     · {data.tipe_label} · {data.perangkat_daerah_nama} ·
                     {data.jumlah_barang} perangkat
                 {:else}
@@ -278,11 +308,20 @@
                         {#if data?.ada_berkas}
                             <Alert>
                                 <AlertDescription>
-                                    BAST ini sudah memiliki berkas bertanda
-                                    tangan. Jika ada data yang berubah, berkas
-                                    tersebut dihapus dan harus diunggah ulang.
-                                    Menyimpan tanpa perubahan mempertahankan
-                                    berkas.
+                                    {#if kehilangan}
+                                        Surat ini sudah memiliki berkas bertanda
+                                        tangan. Jika data surat berubah, berkas
+                                        tersebut dihapus dan harus diunggah
+                                        ulang. Mengubah nomor urut saja atau
+                                        menyimpan tanpa perubahan mempertahankan
+                                        berkas.
+                                    {:else}
+                                        BAST ini sudah memiliki berkas bertanda
+                                        tangan. Jika ada data yang berubah,
+                                        berkas tersebut dihapus dan harus
+                                        diunggah ulang. Menyimpan tanpa
+                                        perubahan mempertahankan berkas.
+                                    {/if}
                                 </AlertDescription>
                             </Alert>
                         {/if}
@@ -298,30 +337,33 @@
                             </Alert>
                         {/if}
 
-                        <!-- Pihak Kesatu -->
-                        <div class="grid content-start gap-2">
-                            <Label for="bast-edit-petugas">
-                                Pihak Kesatu (Petugas)
-                                <span class="text-destructive">*</span>
-                            </Label>
-                            <SearchableSelect
-                                id="bast-edit-petugas"
-                                name="user_id"
-                                bind:value={petugas}
-                                options={petugasOptions}
-                                placeholder="Pilih petugas…"
-                                emptyText="Belum ada pengguna ber-peran admin atau teknisi."
-                                required
-                                hideHintOnMobile
-                            />
-                            <!-- {@render orangInfo(petugasDipilih)} -->
-                            <InputError message={errors.user_id} />
-                        </div>
+                        {#if !kehilangan}
+                            <!-- Pihak Kesatu -->
+                            <div class="grid content-start gap-2">
+                                <Label for="bast-edit-petugas">
+                                    Pihak Kesatu (Petugas)
+                                    <span class="text-destructive">*</span>
+                                </Label>
+                                <SearchableSelect
+                                    id="bast-edit-petugas"
+                                    name="user_id"
+                                    bind:value={petugas}
+                                    options={petugasOptions}
+                                    placeholder="Pilih petugas…"
+                                    emptyText="Belum ada pengguna ber-peran admin atau teknisi."
+                                    required
+                                    hideHintOnMobile
+                                />
+                                <InputError message={errors.user_id} />
+                            </div>
+                        {/if}
 
                         <!-- Pihak Kedua -->
                         <div class="grid content-start gap-2">
                             <Label for="bast-edit-pic">
-                                Pihak Kedua (PIC Perangkat Daerah)
+                                {kehilangan
+                                    ? "PIC Perangkat Daerah"
+                                    : "Pihak Kedua (PIC Perangkat Daerah)"}
                                 <span class="text-destructive">*</span>
                             </Label>
                             <SearchableSelect
@@ -334,73 +376,44 @@
                                 required
                                 hideHintOnMobile
                             />
-                            <!-- {@render orangInfo(picDipilih)} -->
                             <InputError message={errors.pic_id} />
                         </div>
 
-                        <!-- <div class="grid gap-4 sm:grid-cols-2">
+                        {#if kehilangan}
                             <div class="grid content-start gap-2">
-                                <Label for="bast-edit-tanggal">
-                                    Tanggal BAST
+                                <Label for="bast-edit-tanggal-hilang">
+                                    Tanggal Kehilangan
                                     <span class="text-destructive">*</span>
                                 </Label>
                                 <Input
-                                    id="bast-edit-tanggal"
-                                    name="tanggal"
+                                    id="bast-edit-tanggal-hilang"
+                                    name="tanggal_hilang"
                                     type="date"
-                                    value={data.tanggal ?? ""}
+                                    max={hariIni}
+                                    value={data?.tanggal_hilang ?? ""}
                                     required
                                 />
-                                <InputError message={errors.tanggal} />
+                                <p class="text-xs text-muted-foreground">
+                                    Satu tanggal untuk seluruh perangkat di
+                                    surat ini.
+                                </p>
+                                <InputError message={errors.tanggal_hilang} />
                             </div>
-
-                            <div class="grid content-start gap-2">
-                                <Label for="bast-edit-tempat">
-                                    Tempat ttd BAST
-                                    <span class="text-destructive">*</span>
-                                </Label>
-                                <Input
-                                    id="bast-edit-tempat"
-                                    name="tempat"
-                                    value={data.tempat ?? ""}
-                                    maxlength={200}
-                                    placeholder="Mis. Ponorogo"
-                                    autocomplete="off"
-                                    required
-                                />
-                                <InputError message={errors.tempat} />
-                            </div>
-                        </div>
-
-                        <div class="grid gap-2">
-                            <Label for="bast-edit-catatan">Catatan</Label>
-                            <Textarea
-                                id="bast-edit-catatan"
-                                name="catatan"
-                                value={data.catatan ?? ""}
-                                maxlength={1000}
-                                rows={3}
-                            />
-                            <p class="text-xs text-muted-foreground">
-                                Catatan untuk BAST ini. Lokasi instalasi dan
-                                koordinat diubah dari halaman Perangkat
-                                Terpasang.
-                            </p>
-                            <InputError message={errors.catatan} />
-                        </div>
-                    </div> -->
+                        {/if}
 
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div class="grid content-start gap-2">
                                 <Label for="bast-edit-tanggal">
-                                    Tanggal BAST
+                                    {kehilangan
+                                        ? "Tanggal Surat"
+                                        : "Tanggal BAST"}
                                     <span class="text-destructive">*</span>
                                 </Label>
                                 <Input
                                     id="bast-edit-tanggal"
                                     name="tanggal"
                                     type="date"
-                                    value={data?.tanggal ?? ""}
+                                    bind:value={tanggalSurat}
                                     required
                                 />
                                 <InputError message={errors.tanggal} />
@@ -424,6 +437,39 @@
                             </div>
                         </div>
 
+                        {#if kehilangan}
+                            <div class="grid content-start gap-2">
+                                <Label for="bast-edit-nomor-urut">
+                                    Nomor urut surat
+                                </Label>
+                                <Input
+                                    id="bast-edit-nomor-urut"
+                                    name="nomor_urut"
+                                    inputmode="numeric"
+                                    autocomplete="off"
+                                    maxlength={5}
+                                    placeholder="Mis. 12"
+                                    value={nomorUrut}
+                                    oninput={saringAngka}
+                                />
+                                {#if nomorLengkap}
+                                    <p class="text-xs text-muted-foreground">
+                                        Nomor surat:
+                                        <span
+                                            class="font-mono font-medium break-all text-foreground"
+                                        >
+                                            {nomorLengkap}
+                                        </span>
+                                    </p>
+                                {/if}
+                                <p class="text-xs text-muted-foreground">
+                                    Isi angka urutnya saja (1 sampai 99999).
+                                    Kosongkan jika surat belum bernomor.
+                                </p>
+                                <InputError message={errors.nomor_urut} />
+                            </div>
+                        {/if}
+
                         <div class="grid gap-2">
                             <Label for="bast-edit-catatan">Catatan</Label>
                             <Textarea
@@ -434,14 +480,17 @@
                                 rows={3}
                             />
                             <p class="text-xs text-muted-foreground">
-                                Catatan untuk BAST ini. Lokasi instalasi dan
-                                koordinat diubah dari halaman Perangkat
-                                Terpasang.
+                                {#if kehilangan}
+                                    Catatan untuk surat ini.
+                                {:else}
+                                    Catatan untuk BAST ini. Lokasi instalasi dan
+                                    koordinat diubah dari halaman Perangkat
+                                    Terpasang.
+                                {/if}
                             </p>
                             <InputError message={errors.catatan} />
                         </div>
                     </div>
-                    <!-- ------------------------------------------------------- -->
 
                     <DialogFooter class="shrink-0">
                         <Button

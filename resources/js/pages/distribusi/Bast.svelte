@@ -132,7 +132,12 @@
 
     /* ---------- upload berkas (hanya unggahan pertama; selebihnya di halaman detail) ---------- */
     let uploadOpen = $state(false);
-    let uploadTarget = $state<{ id: number; nomor_bast: string } | null>(null);
+    let uploadTarget = $state<{
+        id: number;
+        nomor_bast: string;
+        tipe: TipeKey;
+        nomor_belum_diisi: boolean;
+    } | null>(null);
 
     function tampilUnggah(row: BastRow): boolean {
         return row.status === "draft" ? canUpdate : canUpdate || canReupload;
@@ -361,6 +366,10 @@
                             uploadTarget = {
                                 id: row.id,
                                 nomor_bast: sebutan(row),
+                                tipe: row.tipe,
+                                nomor_belum_diisi:
+                                    row.tipe === "kehilangan" &&
+                                    row.nomor_bast === null,
                             };
                             uploadOpen = true;
                         } else {

@@ -29,9 +29,12 @@
     }: {
         bast: {
             id: number;
-            nomor_bast: string;
+            /** Null while a kehilangan letter has no number yet. */
+            nomor_bast: string | null;
             bisa_diselesaikan: boolean;
             bukan_baik: BukanBaik[];
+            tipe?: "penyerahan" | "penarikan" | "kehilangan";
+            nomor_belum_diisi?: boolean;
         };
     } = $props();
 
@@ -39,6 +42,11 @@
 
     const tampil = $derived(can("bast.close") && bast.bisa_diselesaikan);
     const diblokir = $derived(bast.bukan_baik.length > 0);
+    const kehilangan = $derived(bast.tipe === "kehilangan");
+    // A kehilangan letter cannot be finished without its number.
+    const tanpaNomor = $derived(
+        kehilangan && (bast.nomor_belum_diisi === true || !bast.nomor_bast),
+    );
 
     function lihatPerangkat() {
         open = false;
@@ -62,6 +70,63 @@
     </ul>
 {/snippet}
 
+{#snippet formSelesai(label: string, dinonaktifkan: boolean)}
+    <Form
+        {...BastFileController.selesai.form(bast.id)}
+        class="grid gap-4"
+        options={{ preserveScroll: true }}
+        onSuccess={() => (open = false)}
+    >
+        {#snippet children({ errors, processing })}
+            {#if errors.bast}
+                <Alert variant="destructive">
+                    <AlertDescription
+                        class="text-destructive whitespace-pre-line"
+                    >
+                        {errors.bast}
+                    </AlertDescription>
+                </Alert>
+            {/if}
+
+            {#if errors.bast_blokir}
+                <Alert variant="destructive">
+                    <AlertDescription
+                        class="text-destructive whitespace-pre-line"
+                    >
+                        {errors.bast_blokir}
+                    </AlertDescription>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="mt-3"
+                        onclick={lihatPerangkat}
+                    >
+                        Lihat Perangkat
+                    </Button>
+                </Alert>
+            {/if}
+
+            <DialogFooter>
+                <Button
+                    type="button"
+                    variant="outline"
+                    onclick={() => (open = false)}
+                >
+                    Batal
+                </Button>
+                <Button
+                    type="submit"
+                    disabled={processing || dinonaktifkan}
+                    data-test="bast-selesai-submit-button"
+                >
+                    {#if processing}<Spinner class="size-4" />{/if}
+                    {label}
+                </Button>
+            </DialogFooter>
+        {/snippet}
+    </Form>
+{/snippet}
+
 {#if tampil}
     <Button type="button" onclick={() => (open = true)}>
         <Check />
@@ -70,7 +135,64 @@
 
     <Dialog bind:open>
         <DialogContent class="sm:max-w-md">
-            {#if diblokir}
+            {#if kehilangan}
+                {#if tanpaNomor}
+                    <DialogHeader>
+                        <DialogTitle>Nomor surat belum diisi</DialogTitle>
+                        <DialogDescription>
+                            Surat kehilangan tidak dapat diselesaikan sebelum
+                            nomornya diisi.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <p class="text-sm text-muted-foreground">
+                        Isi nomor urut surat lewat menu Edit (atau saat Upload
+                        dan Selesai), lalu coba lagi.
+                    </p>
+
+                    {@render formSelesai("Selesaikan Surat", true)}
+                {:else}
+                    <DialogHeader>
+                        <DialogTitle>Tandai surat sebagai Selesai?</DialogTitle>
+                        <DialogDescription>
+                            Periksa nomor surat berikut. Nomor tidak dapat
+                            diubah setelah surat diselesaikan.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <p
+                        class="rounded-xl border bg-muted/50 px-3 py-2 font-mono text-sm font-semibold break-all"
+                    >
+                        {bast.nomor_bast}
+                    </p>
+
+                    <ul class="list-disc space-y-2 pl-5 text-sm">
+                        <li>
+                            <span class="font-semibold">Terkunci:</span>
+                            Data surat dan nomornya tidak dapat diubah lagi, serta
+                            surat tidak dapat dihapus.
+                        </li>
+                        <li>
+                            <span class="font-semibold">
+                                Keluar dari Perangkat Terpasang:
+                            </span>
+                            Perangkat di surat ini tidak lagi terpasang di perangkat
+                            daerah dan hanya muncul di Log Barang Hilang dengan kondisi
+                            Hilang.
+                        </li>
+                        <li>
+                            <span class="font-semibold">
+                                Berkas Tertandatangani:
+                            </span>
+                            Hanya dapat diganti dengan menyertakan alasan. Versi
+                            berkas sebelumnya akan diarsipkan di log (hanya dapat
+                            diakses oleh Admin).
+                        </li>
+                    </ul>
+
+                    {@render formSelesai("Selesaikan Surat", false)}
+                {/if}
+            {:else if diblokir}
                 <DialogHeader>
                     <DialogTitle>BAST belum dapat diselesaikan</DialogTitle>
                     <DialogDescription>
@@ -136,60 +258,8 @@
                         Admin).
                     </li>
                 </ul>
-                <Form
-                    {...BastFileController.selesai.form(bast.id)}
-                    class="grid gap-4"
-                    options={{ preserveScroll: true }}
-                    onSuccess={() => (open = false)}
-                >
-                    {#snippet children({ errors, processing })}
-                        {#if errors.bast}
-                            <Alert variant="destructive">
-                                <AlertDescription
-                                    class="text-destructive whitespace-pre-line"
-                                >
-                                    {errors.bast}
-                                </AlertDescription>
-                            </Alert>
-                        {/if}
 
-                        {#if errors.bast_blokir}
-                            <Alert variant="destructive">
-                                <AlertDescription
-                                    class="text-destructive whitespace-pre-line"
-                                >
-                                    {errors.bast_blokir}
-                                </AlertDescription>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    class="mt-3"
-                                    onclick={lihatPerangkat}
-                                >
-                                    Lihat Perangkat
-                                </Button>
-                            </Alert>
-                        {/if}
-
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onclick={() => (open = false)}
-                            >
-                                Batal
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={processing}
-                                data-test="bast-selesai-submit-button"
-                            >
-                                {#if processing}<Spinner class="size-4" />{/if}
-                                Selesaikan BAST
-                            </Button>
-                        </DialogFooter>
-                    {/snippet}
-                </Form>
+                {@render formSelesai("Selesaikan BAST", false)}
             {/if}
         </DialogContent>
     </Dialog>
