@@ -26,8 +26,8 @@
             nomor_bast: string;
             /** A BAST with an uploaded file loses the file when it is deleted. */
             ada_berkas?: boolean;
-            /** Where the devices go depends on the type: gudang (penyerahan) or back to the PD (penarikan). */
-            tipe?: "penyerahan" | "penarikan";
+            /** Where the devices go depends on the type: gudang (penyerahan), back to the PD (penarikan), or back to their previous kondisi, still installed (kehilangan). */
+            tipe?: "penyerahan" | "penarikan" | "kehilangan";
         } | null;
         /** On the detail page the BAST is gone after deleting, so the server goes to the list. */
         dariDetail?: boolean;
