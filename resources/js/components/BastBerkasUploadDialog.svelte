@@ -1,5 +1,7 @@
 <script lang="ts">
     import { router } from "@inertiajs/svelte";
+    import { untrack } from "svelte";
+    import BastController from "@/actions/App/Http/Controllers/Distribusi/BastController";
     import BastFileController from "@/actions/App/Http/Controllers/Distribusi/BastFileController";
     import InputError from "@/components/InputError.svelte";
     import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -12,6 +14,7 @@
         DialogHeader,
         DialogTitle,
     } from "@/components/ui/dialog";
+    import { Input } from "@/components/ui/input";
     import { Label } from "@/components/ui/label";
     import { Spinner } from "@/components/ui/spinner";
     import { Textarea } from "@/components/ui/textarea";
@@ -34,10 +37,16 @@
         open?: boolean;
         bast: {
             id: number;
-            nomor_bast: string;
+            /** Null while a kehilangan letter has no number yet. */
+            nomor_bast: string | null;
             status: "draft" | "terunggah" | "selesai" | "kadaluarsa";
             bukan_baik: BukanBaik[];
             file: object | null;
+            /* Kehilangan only. The list passes just `tipe`; the format example is then loaded here. */
+            tipe?: "penyerahan" | "penarikan" | "kehilangan";
+            nomor_awalan?: string | null;
+            nomor_akhiran?: string | null;
+            tahun_surat?: number | null;
         };
     } = $props();
 
@@ -46,9 +55,15 @@
 
     let file = $state<File | null>(null);
     let alasan = $state("");
+    let nomorSurat = $state("");
     let errors = $state<Record<string, string>>({});
     let galatLokal = $state<string | null>(null);
     let processing = $state(false);
+    let contoh = $state<{
+        awalan: string;
+        akhiran: string;
+        tahun: number | null;
+    } | null>(null);
 
     // After finishing, the file can only be replaced (with a reason; the old one goes to the log).
     const sudahSelesai = $derived(
@@ -56,18 +71,74 @@
     );
     const bisaSelesaikan = $derived(!sudahSelesai && can("bast.close"));
     const diblokir = $derived(bast.bukan_baik.length > 0);
+    // A kehilangan letter that is not finished: its number can be typed or corrected here.
+    const perluNomor = $derived(bast.tipe === "kehilangan" && !sudahSelesai);
     const judul = $derived(
         sudahSelesai || bast.file ? "Ganti berkas BAST" : "Unggah berkas BAST",
+    );
+    const contohNomor = $derived(
+        contoh
+            ? `${contoh.awalan}…${contoh.akhiran.replace("{tahun}", String(contoh.tahun ?? "…"))}`
+            : null,
     );
 
     $effect(() => {
         if (!open) {
             file = null;
             alasan = "";
+            nomorSurat = "";
             errors = {};
             galatLokal = null;
+            contoh = null;
         }
     });
+
+    // When the dialog opens: prefill the current number and get the format example.
+    $effect(() => {
+        if (open && perluNomor) {
+            untrack(() => {
+                nomorSurat = bast.nomor_bast ?? "";
+
+                if (bast.nomor_awalan != null && bast.nomor_akhiran != null) {
+                    contoh = {
+                        awalan: bast.nomor_awalan,
+                        akhiran: bast.nomor_akhiran,
+                        tahun: bast.tahun_surat ?? null,
+                    };
+                } else {
+                    void muatContoh(bast.id);
+                }
+            });
+        }
+    });
+
+    async function muatContoh(id: number) {
+        try {
+            const res = await fetch(BastController.editData.url(id), {
+                headers: {
+                    Accept: "application/json",
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+                credentials: "same-origin",
+            });
+            const body = await res.json().catch(() => null);
+
+            if (
+                res.ok &&
+                body &&
+                body.nomor_awalan != null &&
+                body.nomor_akhiran != null
+            ) {
+                contoh = {
+                    awalan: body.nomor_awalan,
+                    akhiran: body.nomor_akhiran,
+                    tahun: body.tahun_surat ?? null,
+                };
+            }
+        } catch {
+            // The example is only a helper; the field works without it.
+        }
+    }
 
     function pilihBerkas(event: Event) {
         const input = event.currentTarget as HTMLInputElement;
@@ -109,6 +180,16 @@
             return;
         }
 
+        // Only "Upload dan Selesai" needs the number; a plain upload may leave it empty.
+        if (selesai && perluNomor && nomorSurat.trim() === "") {
+            errors = {
+                nomor_surat:
+                    "Nomor surat wajib diisi untuk menyelesaikan surat.",
+            };
+
+            return;
+        }
+
         const data: Record<string, File | boolean | string> = {
             file,
             selesai,
@@ -116,6 +197,10 @@
 
         if (sudahSelesai) {
             data.alasan = alasan.trim();
+        }
+
+        if (perluNomor && nomorSurat.trim() !== "") {
+            data.nomor_surat = nomorSurat.trim();
         }
 
         router.post(BastFileController.store.url(bast.id), data, {
@@ -166,9 +251,13 @@
         <DialogHeader>
             <DialogTitle>{judul}</DialogTitle>
             <DialogDescription>
-                <span class="font-mono font-medium break-all">
-                    {bast.nomor_bast}
-                </span>
+                {#if bast.nomor_bast}
+                    <span class="font-mono font-medium break-all">
+                        {bast.nomor_bast}
+                    </span>
+                {:else}
+                    <span class="italic">Surat belum bernomor</span>
+                {/if}
             </DialogDescription>
         </DialogHeader>
 
@@ -232,6 +321,32 @@
                     {/if}
                     <InputError message={errors.file} />
                 </div>
+
+                {#if perluNomor}
+                    <div class="grid gap-2">
+                        <Label for="bast-berkas-nomor-surat">Nomor surat</Label>
+                        <Input
+                            id="bast-berkas-nomor-surat"
+                            autocomplete="off"
+                            maxlength={100}
+                            bind:value={nomorSurat}
+                        />
+                        {#if contohNomor}
+                            <p class="text-xs text-muted-foreground">
+                                Contoh format:
+                                <span class="font-mono break-all">
+                                    {contohNomor}
+                                </span>
+                            </p>
+                        {/if}
+                        <p class="text-xs text-muted-foreground">
+                            Ketik nomor lengkap sesuai surat yang
+                            ditandatangani. Boleh dikosongkan untuk Upload
+                            biasa, tetapi wajib diisi untuk Upload dan Selesai.
+                        </p>
+                        <InputError message={errors.nomor_surat} />
+                    </div>
+                {/if}
 
                 {#if sudahSelesai}
                     <div class="grid gap-2">

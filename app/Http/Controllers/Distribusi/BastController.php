@@ -385,7 +385,6 @@ class BastController extends Controller
             // Kehilangan only (null for the other types): loss date, number state and the number hint
             // parts for the upload dialog.
             'tanggal_hilang' => $nomor['tanggal_hilang'] ?? null,
-            'nomor_urut' => $nomor['nomor_urut'] ?? null,
             'nomor_belum_diisi' => (bool) ($nomor['nomor_sementara'] ?? false),
             'nomor_awalan' => $nomor['nomor_awalan'] ?? null,
             'nomor_akhiran' => $nomor['nomor_akhiran'] ?? null,
@@ -557,7 +556,6 @@ class BastController extends Controller
 
         return [
             'tanggal_hilang' => $this->tanggalHilang($bast),
-            'nomor_urut' => $bast->nomor_urut,
             'nomor_sementara' => (bool) $bast->nomor_sementara,
             'kode_surat' => $pd?->kode_surat,
             'tahun_surat' => $bast->tanggal?->year,

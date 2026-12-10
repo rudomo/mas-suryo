@@ -53,7 +53,6 @@
         pics: Orang[];
         /* Kehilangan only (absent on the other types). */
         tanggal_hilang?: string | null;
-        nomor_urut?: number | null;
         nomor_sementara?: boolean;
         kode_surat?: string | null;
         tahun_surat?: number | null;
@@ -76,9 +75,9 @@
 
     let petugas = $state("");
     let pic = $state("");
-    // Kept in state so the number hint follows the signing date and the typed counter.
+    // Kept in state so the format example follows the signing date.
     let tanggalSurat = $state("");
-    let nomorUrut = $state("");
+    let nomorSurat = $state("");
 
     const kehilangan = $derived(data?.tipe === "kehilangan");
     const hariIni = new Date().toLocaleDateString("sv-SE"); // yyyy-mm-dd, local time
@@ -125,7 +124,8 @@
             petugas = String(body.petugas_id ?? "");
             pic = String(body.pic_id ?? "");
             tanggalSurat = body.tanggal ?? "";
-            nomorUrut = body.nomor_urut != null ? String(body.nomor_urut) : "";
+            // Empty while the letter is not numbered yet (nomor_bast is null then).
+            nomorSurat = body.nomor_bast ?? "";
         } catch {
             if (token === loadToken) {
                 loadError =
@@ -214,8 +214,8 @@
         return hasil;
     });
 
-    /** The full letter number as it will be saved; the year follows the signing date field. */
-    const nomorLengkap = $derived.by(() => {
+    /** Example of the usual format, e.g. 000.1.7.3/KH/…/405.10/2026 (the year follows the signing date). */
+    const contohNomor = $derived.by(() => {
         if (!data || data.nomor_awalan == null || data.nomor_akhiran == null) {
             return null;
         }
@@ -223,15 +223,8 @@
         const tahun =
             tanggalSurat.slice(0, 4) || String(data.tahun_surat ?? "…");
 
-        return `${data.nomor_awalan}${nomorUrut || "…"}${data.nomor_akhiran.replace("{tahun}", tahun)}`;
+        return `${data.nomor_awalan}…${data.nomor_akhiran.replace("{tahun}", tahun)}`;
     });
-
-    function saringAngka(event: Event & { currentTarget: HTMLInputElement }) {
-        const bersih = event.currentTarget.value.replace(/\D/g, "").slice(0, 5);
-
-        event.currentTarget.value = bersih;
-        nomorUrut = bersih;
-    }
 </script>
 
 <Dialog bind:open>
@@ -312,7 +305,7 @@
                                         Surat ini sudah memiliki berkas bertanda
                                         tangan. Jika data surat berubah, berkas
                                         tersebut dihapus dan harus diunggah
-                                        ulang. Mengubah nomor urut saja atau
+                                        ulang. Mengubah nomor surat saja atau
                                         menyimpan tanpa perubahan mempertahankan
                                         berkas.
                                     {:else}
@@ -439,34 +432,30 @@
 
                         {#if kehilangan}
                             <div class="grid content-start gap-2">
-                                <Label for="bast-edit-nomor-urut">
-                                    Nomor urut surat
+                                <Label for="bast-edit-nomor-surat">
+                                    Nomor surat
                                 </Label>
                                 <Input
-                                    id="bast-edit-nomor-urut"
-                                    name="nomor_urut"
-                                    inputmode="numeric"
+                                    id="bast-edit-nomor-surat"
+                                    name="nomor_surat"
                                     autocomplete="off"
-                                    maxlength={5}
-                                    placeholder="Mis. 12"
-                                    value={nomorUrut}
-                                    oninput={saringAngka}
+                                    maxlength={100}
+                                    bind:value={nomorSurat}
                                 />
-                                {#if nomorLengkap}
+                                {#if contohNomor}
                                     <p class="text-xs text-muted-foreground">
-                                        Nomor surat:
-                                        <span
-                                            class="font-mono font-medium break-all text-foreground"
-                                        >
-                                            {nomorLengkap}
+                                        Contoh format:
+                                        <span class="font-mono break-all">
+                                            {contohNomor}
                                         </span>
                                     </p>
                                 {/if}
                                 <p class="text-xs text-muted-foreground">
-                                    Isi angka urutnya saja (1 sampai 99999).
-                                    Kosongkan jika surat belum bernomor.
+                                    Ketik nomor lengkap sesuai surat yang dibuat
+                                    perangkat daerah. Kosongkan jika surat belum
+                                    bernomor.
                                 </p>
-                                <InputError message={errors.nomor_urut} />
+                                <InputError message={errors.nomor_surat} />
                             </div>
                         {/if}
 

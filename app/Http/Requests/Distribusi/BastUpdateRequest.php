@@ -39,7 +39,7 @@ class BastUpdateRequest extends FormRequest
 
         if ($this->kehilangan()) {
             $aturan['tanggal_hilang'] = ['required', 'date_format:Y-m-d', 'before_or_equal:today'];
-            $aturan['nomor_urut'] = ['nullable', 'integer', 'min:1', 'max:99999'];
+            $aturan['nomor_surat'] = ['nullable', 'string', 'max:100'];
         } else {
             $aturan['user_id'] = ['required', 'integer', Rule::exists('users', 'id')];
         }
@@ -69,7 +69,7 @@ class BastUpdateRequest extends FormRequest
             'user_id' => 'Pihak Kesatu',
             'pic_id' => 'PIC',
             'tanggal_hilang' => 'tanggal kehilangan',
-            'nomor_urut' => 'nomor urut surat',
+            'nomor_surat' => 'nomor surat',
         ];
     }
 
@@ -91,9 +91,7 @@ class BastUpdateRequest extends FormRequest
             'tanggal_hilang.required' => 'Tanggal kehilangan wajib diisi.',
             'tanggal_hilang.date_format' => 'Tanggal kehilangan tidak valid.',
             'tanggal_hilang.before_or_equal' => 'Tanggal kehilangan tidak boleh di masa depan.',
-            'nomor_urut.integer' => 'Nomor urut surat harus berupa angka.',
-            'nomor_urut.min' => 'Nomor urut surat harus antara 1 dan 99999.',
-            'nomor_urut.max' => 'Nomor urut surat harus antara 1 dan 99999.',
+            'nomor_surat.max' => 'Nomor surat maksimal 100 karakter.',
         ];
     }
 

@@ -137,35 +137,39 @@ class SuratKehilanganService
             }
         }
 
-        // Nomor surat: diketik orang. Kosong = kembali "belum bernomor". Ganti tahun surat = susun ulang.
-        $urutBaru = array_key_exists('nomor_urut', $data);
-        $urut = $urutBaru ? $this->nomorSurat->urut($data['nomor_urut']) : $bast->nomor_urut;
+        // Nomor surat: diketik apa adanya. Kosong = kembali "belum bernomor" (nomor sementara S-xxxxx).
+        // Selama belum bernomor, tahun pada nomor sementara mengikuti tanggal surat.
+        $nomorDikirim = array_key_exists('nomor_surat', $data);
+        $nomorKetik = $nomorDikirim ? $this->nomorSurat->bersihkan($data['nomor_surat']) : null;
 
-        if ($urutBaru && $urut === null) {
-            if (! $bast->nomor_sementara) {
-                $nilai['nomor_bast'] = $this->nomorSurat->sementara();
+        if ($nomorKetik !== null) {
+            if ($nomorKetik !== $bast->nomor_bast) {
+                $this->nomorSurat->pastikanBelumDipakai($nomorKetik, $bast->id);
             }
 
-            $nilai['nomor_urut'] = null;
-            $nilai['nomor_sementara'] = true;
-        } elseif ($urut !== null && ($urutBaru || array_key_exists('tanggal', $data))) {
-            $pd = PerangkatDaerah::withTrashed()->findOrFail($bast->perangkat_daerah_id);
-            $nomor = $this->nomorSurat->susun($pd, $urut, $tanggal);
-
-            if ($nomor !== $bast->nomor_bast) {
-                $this->nomorSurat->pastikanBelumDipakai($nomor, $bast->id);
-            }
-
-            $nilai['nomor_urut'] = $urut;
+            $nilai['nomor_bast'] = $nomorKetik;
             $nilai['nomor_sementara'] = false;
-            $nilai['nomor_bast'] = $nomor;
+        } elseif ($nomorDikirim && ! $bast->nomor_sementara) {
+            // Nomor dikosongkan: surat kembali belum bernomor, dengan nomor sementara yang baru.
+            $pd = PerangkatDaerah::withTrashed()->findOrFail($bast->perangkat_daerah_id);
+
+            $nilai['nomor_bast'] = $this->nomorSurat->sementara($pd, $tanggal);
+            $nilai['nomor_sementara'] = true;
+        } elseif ($bast->nomor_sementara && array_key_exists('tanggal', $data)) {
+            // Tetap belum bernomor: urutannya dipertahankan, tahunnya mengikuti tanggal surat.
+            $pd = PerangkatDaerah::withTrashed()->findOrFail($bast->perangkat_daerah_id);
+            $baru = $this->nomorSurat->sementara($pd, $tanggal, $this->nomorSurat->urutSementara($bast->nomor_bast));
+
+            if ($baru !== $bast->nomor_bast) {
+                $nilai['nomor_bast'] = $baru;
+            }
         }
 
         $bast->update($nilai);
 
         $berubah = array_diff(
             array_keys($bast->getChanges()),
-            ['nomor_urut', 'nomor_sementara', 'nomor_bast', 'updated_at'],
+            ['nomor_sementara', 'nomor_bast', 'updated_at'],
         ) !== [];
 
         if ($tanggalHilang !== null
@@ -269,7 +273,7 @@ class SuratKehilanganService
     }
 
     /**
-     * Mengisi nomor surat dari nomor urut yang diketik (dipakai dialog unggah). Kosong = tidak
+     * Mengisi nomor surat dari nomor lengkap yang diketik (dipakai dialog unggah). Kosong = tidak
      * mengubah apa pun. Hanya mengisi atribut model; pemanggil yang menyimpan. Untuk tipe lain: tidak ada.
      *
      * @throws DistribusiException
@@ -280,22 +284,18 @@ class SuratKehilanganService
             return;
         }
 
-        $urut = $this->nomorSurat->urut($nilai);
+        $nomor = $this->nomorSurat->bersihkan($nilai);
 
-        if ($urut === null) {
+        if ($nomor === null) {
             return;
         }
-
-        $pd = PerangkatDaerah::withTrashed()->findOrFail($bast->perangkat_daerah_id);
-        $nomor = $this->nomorSurat->susun($pd, $urut, $bast->tanggal);
 
         if ($nomor !== $bast->nomor_bast) {
             $this->nomorSurat->pastikanBelumDipakai($nomor, $bast->id);
         }
 
-        $bast->fill(['nomor_urut' => $urut, 'nomor_sementara' => false, 'nomor_bast' => $nomor]);
+        $bast->fill(['nomor_sementara' => false, 'nomor_bast' => $nomor]);
     }
-
     /**
      * Menyelesaikan surat kehilangan: wajib sudah bernomor; stay tiap perangkat ditutup
      * (bast_kembali_id, tanggal_kembali = tanggal kehilangan, kondisi_kembali = Hilang) dan barangnya

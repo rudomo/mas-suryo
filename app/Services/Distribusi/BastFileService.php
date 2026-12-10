@@ -41,12 +41,12 @@ class BastFileService
      *
      * @throws DistribusiException
      */
-    public function unggah(Bast $bast, User $oleh, UploadedFile $file, ?string $alasan = null, bool $selesai = false, mixed $nomorUrut = null): Bast
+    public function unggah(Bast $bast, User $oleh, UploadedFile $file, ?string $alasan = null, bool $selesai = false, mixed $nomorSurat = null): Bast
     {
         $pathBaru = null;
 
         try {
-            return DB::transaction(function () use ($bast, $oleh, $file, $alasan, $selesai, $nomorUrut, &$pathBaru): Bast {
+            return DB::transaction(function () use ($bast, $oleh, $file, $alasan, $selesai, $nomorSurat, &$pathBaru): Bast {
                 $bast = $this->kunci($bast);
                 $sudahSelesai = $bast->sudahSelesai();
 
@@ -61,7 +61,7 @@ class BastFileService
                         throw new DistribusiException('Alasan penggantian berkas wajib diisi.');
                     }
                 } else {
-                    $this->kehilangan->isiNomor($bast, $nomorUrut);
+                    $this->kehilangan->isiNomor($bast, $nomorSurat);
 
                     if ($selesai) {
                         $this->pastikanBisaSelesai($bast);

@@ -39,8 +39,8 @@ class BastFileRequest extends FormRequest
         return [
             'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'selesai' => ['nullable', 'boolean'],
-            // Kehilangan letter only: the typed counter of the number (ignored for other types).
-            'nomor_urut' => ['nullable', 'integer', 'min:1', 'max:99999'],
+            // Kehilangan letter only: the complete letter number as typed (ignored for other types).
+            'nomor_surat' => ['nullable', 'string', 'max:100'],
             // Wajib saat mengganti berkas BAST yang sudah selesai.
             'alasan' => [
             Rule::requiredIf(fn (): bool => $this->bast()->sudahSelesai()),
@@ -57,7 +57,7 @@ class BastFileRequest extends FormRequest
         return [
             'file' => 'berkas',
             'alasan' => 'alasan penggantian',
-            'nomor_urut' => 'nomor urut surat',
+            'nomor_surat' => 'nomor surat',
         ];
     }
 
@@ -72,9 +72,7 @@ class BastFileRequest extends FormRequest
             'file.mimes' => 'Berkas harus berformat PDF, JPG, atau PNG.',
             'file.max' => 'Ukuran berkas maksimal 5 MB.',
             'alasan.required' => 'Alasan penggantian berkas wajib diisi.',
-            'nomor_urut.integer' => 'Nomor urut surat harus berupa angka.',
-            'nomor_urut.min' => 'Nomor urut surat harus antara 1 dan 99999.',
-            'nomor_urut.max' => 'Nomor urut surat harus antara 1 dan 99999.',
+            'nomor_surat.max' => 'Nomor surat maksimal 100 karakter.',
         ];
     }
 

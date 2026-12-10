@@ -50,7 +50,7 @@ class HilangService
      *
      * Kunci $data: perangkat_daerah_id, pic_id (Pihak Dua), stay_ids, tanggal (tanggal surat),
      * tempat (tempat ttd), catatan, tanggal_hilang (satu nilai untuk semua perangkat pada surat),
-     * kronologi (opsional, disalin ke tiap perangkat), nomor_urut (boleh kosong).
+     * kronologi (opsional, disalin ke tiap perangkat), nomor_surat (boleh kosong).
      * Lokasi tiap perangkat disalin dari Lokasi Instalasi stay-nya saat dicatat. Tidak ada Pihak Kesatu.
      *
      * @param  array<string, mixed>  $data
@@ -94,14 +94,14 @@ class HilangService
 
             $tanggal = Carbon::parse($data['tanggal'])->toDateString();
             $kejadian = $this->dataKejadian($data, $tanggal);
-            $urut = $this->nomorUrut($data['nomor_urut'] ?? null);
+            // Nomor asli (boleh kosong) disimpan apa adanya; tanpa nomor dipakai nomor sementara S-xxxxx.
+            $nomorKetik = $this->nomorSurat->bersihkan($data['nomor_surat'] ?? null);
 
-            $nomor = $this->nomorSurat->sementara();
-
-            if ($urut !== null) {
-                $nomor = $this->nomorSurat->susun($pd, $urut, $tanggal);
-                $this->nomorSurat->pastikanBelumDipakai($nomor);
+            if ($nomorKetik !== null) {
+                $this->nomorSurat->pastikanBelumDipakai($nomorKetik);
             }
+
+            $nomor = $nomorKetik ?? $this->nomorSurat->sementara($pd, $tanggal);
 
             [$stays, $barangs] = $this->kunciPerangkat($stayIds, $pd, $kejadian['tanggal_hilang']);
 
@@ -110,8 +110,7 @@ class HilangService
             $bast = Bast::query()->create([
                 'tipe' => TipeBast::Kehilangan,
                 'nomor_bast' => $nomor,
-                'nomor_urut' => $urut,
-                'nomor_sementara' => $urut === null,
+                'nomor_sementara' => $nomorKetik === null,
                 'perangkat_daerah_id' => $pd->id,
                 'pic_id' => $pic->id,
                 'user_id' => $petugas->id,
@@ -259,7 +258,7 @@ class HilangService
             'catatan' => null,
             'tanggal_hilang' => $data['tanggal_hilang'] ?? null,
             'kronologi' => $data['kronologi'] ?? null,
-            'nomor_urut' => null,
+            'nomor_surat' => null,
         ]);
     }
     /**
@@ -655,21 +654,21 @@ class HilangService
         ];
     }
 
-    /** @throws DistribusiException */
-    private function nomorUrut(mixed $nilai): ?int
-    {
-        $teks = trim((string) $nilai);
+    // /** @throws DistribusiException */
+    // private function nomorUrut(mixed $nilai): ?int
+    // {
+    //     $teks = trim((string) $nilai);
 
-        if ($teks === '') {
-            return null;
-        }
+    //     if ($teks === '') {
+    //         return null;
+    //     }
 
-        if (! ctype_digit($teks)) {
-            throw new DistribusiException('Nomor urut surat harus berupa angka.');
-        }
+    //     if (! ctype_digit($teks)) {
+    //         throw new DistribusiException('Nomor urut surat harus berupa angka.');
+    //     }
 
-        return (int) $teks;
-    }
+    //     return (int) $teks;
+    // }
 
     /** Salinan lokasi perangkat saat dicatat hilang (muat di kolom 200 karakter, kosong = null). */
     private function salinLokasi(mixed $lokasi): ?string

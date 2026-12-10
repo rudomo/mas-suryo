@@ -2,37 +2,39 @@
 
 namespace App\Services\Distribusi;
 
+use App\Enums\TipeBast;
 use App\Models\Bast;
 use App\Models\KodeFormat;
 use App\Models\PerangkatDaerah;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 /**
- * Nomor surat kehilangan. Aplikasi tidak menghitung nomor urutnya: orang mengetiknya sesuai
- * surat yang dibuat Perangkat Daerah. Aplikasi hanya menyusun nomor lengkap dari format
- * (kode_formats "Kode Format Kehilangan"), nomor urut yang diketik, kode_surat PD dan tahun surat.
- * Selama nomor urut belum diisi, basts.nomor_bast berisi penanda sementara (nomor_sementara = true).
+ * Nomor surat kehilangan. Nomor asli diketik orang apa adanya (Perangkat Daerah dapat mengubah
+ * formatnya di surat yang sebenarnya), jadi aplikasi tidak menyusun atau memeriksa bentuknya;
+ * hanya panjang dan keunikannya.
+ *
+ * Selama nomor asli belum diketik, basts.nomor_bast berisi nomor sementara berformat asli dengan
+ * urutan "S-00001" (nomor_sementara = true), mis. 000.1.7.3/KH/S-00001/405.10/2026. Urutan S
+ * bertambah satu untuk setiap surat belum bernomor; tahunnya mengikuti tanggal surat.
+ * Nomor sementara tidak pernah ditampilkan ("Belum bernomor").
  */
 class NomorSuratKehilangan
 {
-    public const AWALAN_SEMENTARA = 'KH-SEMENTARA-';
+    /** Penanda urutan pada nomor sementara. */
+    public const AWALAN_SEMENTARA = 'S-';
 
-    public const MAKS_URUT = 99999;
+    /** Jumlah digit urutan sementara (S-00001). */
+    public const PANJANG_URUT_SEMENTARA = 5;
 
-    /** Penanda unik pengisi basts.nomor_bast selama nomor sebenarnya belum diketik. */
-    public function sementara(): string
-    {
-        return self::AWALAN_SEMENTARA.Str::upper(Str::random(12));
-    }
+    /** Sama dengan panjang kolom basts.nomor_bast. */
+    public const MAKS_PANJANG = 100;
 
     /**
-     * Nomor urut yang diketik: kosong = null (belum bernomor), selain itu harus angka.
-     * Batas 1..MAKS_URUT diperiksa di susun().
+     * Nomor yang diketik: dirapikan (trim). Kosong = null (belum bernomor).
      *
      * @throws DistribusiException
      */
-    public function urut(mixed $nilai): ?int
+    public function bersihkan(mixed $nilai): ?string
     {
         $teks = trim((string) $nilai);
 
@@ -40,40 +42,76 @@ class NomorSuratKehilangan
             return null;
         }
 
-        if (! ctype_digit($teks)) {
-            throw new DistribusiException('Nomor urut surat harus berupa angka.');
+        if (mb_strlen($teks) > self::MAKS_PANJANG) {
+            throw new DistribusiException('Nomor surat maksimal '.self::MAKS_PANJANG.' karakter.');
         }
 
-        return (int) $teks;
+        return $teks;
     }
 
     /**
-     * Nomor lengkap, mis. 000.1.7.3/KH/12/408.52/2026.
+     * Nomor sementara dalam format asli, mis. 000.1.7.3/KH/S-00001/405.10/2026. Tanpa $urut, urutan
+     * berikutnya dipakai (panggil di dalam transaksi). Dengan $urut, urutan itu dipertahankan
+     * (dipakai saat hanya tahunnya yang berganti).
      *
      * @throws DistribusiException
      */
-    public function susun(PerangkatDaerah $pd, int $urut, Carbon|string $tanggal): string
+    public function sementara(PerangkatDaerah $pd, Carbon|string $tanggal, ?int $urut = null): string
     {
-        if ($urut < 1 || $urut > self::MAKS_URUT) {
-            throw new DistribusiException('Nomor urut surat harus antara 1 dan '.self::MAKS_URUT.'.');
-        }
-
         if (blank($pd->kode_surat)) {
             throw new DistribusiException("Kode surat {$pd->nama} belum diisi. Isi dulu di Data Perangkat Daerah.");
         }
 
-        $format = KodeFormat::query()->where('nama', KodeFormat::NAMA_KEHILANGAN)->first();
+        $bagian = $this->bagian($pd->kode_surat);
 
-        if (! $format) {
+        if ($bagian === null) {
             throw new DistribusiException('Format nomor surat kehilangan belum tersedia (jalankan KodeFormatKehilanganSeeder).');
         }
 
-        return $format->render($urut, Carbon::parse($tanggal), $pd->kode_surat);
+        $urut ??= $this->urutSementaraBerikutnya();
+        $tahun = Carbon::parse($tanggal)->format('Y');
+
+        return $bagian['awalan']
+            .self::AWALAN_SEMENTARA
+            .str_pad((string) $urut, self::PANJANG_URUT_SEMENTARA, '0', STR_PAD_LEFT)
+            .str_replace('{tahun}', $tahun, $bagian['akhiran']);
     }
+
     /**
-     * Bagian nomor di kiri dan kanan nomor urut, untuk petunjuk di kolom isian. Tahun surat diganti
-     * penanda "{tahun}" (tahun mengikuti tanggal surat yang bisa diubah di dialog). Null bila
-     * formatnya belum ada.
+     * Urutan S dari sebuah nomor sementara; null bila bukan nomor sementara berformat ini (mis.
+     * nomor sementara lama "KH-SEMENTARA-...").
+     */
+    public function urutSementara(?string $nomor): ?int
+    {
+        if ($nomor !== null && preg_match('/(?<![A-Za-z0-9])S-(\d+)/', $nomor, $cocok) === 1) {
+            return (int) $cocok[1];
+        }
+
+        return null;
+    }
+
+    /**
+     * Urutan S tertinggi yang sedang dipakai surat belum bernomor, ditambah satu. Baris format
+     * dikunci supaya dua surat yang dibuat bersamaan tidak mendapat urutan yang sama. Harus
+     * dipanggil di dalam transaksi.
+     */
+    private function urutSementaraBerikutnya(): int
+    {
+        KodeFormat::query()->where('nama', KodeFormat::NAMA_KEHILANGAN)->lockForUpdate()->first();
+
+        $tertinggi = Bast::query()
+            ->where('tipe', TipeBast::Kehilangan->value)
+            ->where('nomor_sementara', true)
+            ->pluck('nomor_bast')
+            ->map(fn (string $nomor): int => $this->urutSementara($nomor) ?? 0)
+            ->max();
+
+        return ((int) $tertinggi) + 1;
+    }
+
+    /**
+     * Bagian nomor di kiri dan kanan urutan, untuk petunjuk di kolom isian. Tahun surat diganti
+     * penanda "{tahun}". Null bila formatnya belum ada.
      *
      * @return array{awalan: string, akhiran: string}|null
      */
@@ -98,6 +136,7 @@ class NomorSuratKehilangan
             'akhiran' => str_replace('9999', '{tahun}', substr($nomor, $posisi + strlen((string) $urut))),
         ];
     }
+
     /**
      * Nomor tidak boleh sama dengan nomor BAST/surat lain (kolom nomor_bast unik).
      *

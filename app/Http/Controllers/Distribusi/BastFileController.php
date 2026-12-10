@@ -41,7 +41,7 @@ class BastFileController extends Controller
                 $request->file('file'),
                 $request->input('alasan'),
                 $selesai,
-                $request->input('nomor_urut'),
+                $request->input('nomor_surat'),
             );
         } catch (DistribusiException $e) {
             $this->gagal($e);

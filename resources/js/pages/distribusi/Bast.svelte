@@ -134,9 +134,9 @@
     let uploadOpen = $state(false);
     let uploadTarget = $state<{
         id: number;
-        nomor_bast: string;
+        /** Null while a kehilangan letter has no number yet. */
+        nomor_bast: string | null;
         tipe: TipeKey;
-        nomor_belum_diisi: boolean;
     } | null>(null);
 
     function tampilUnggah(row: BastRow): boolean {
@@ -365,11 +365,8 @@
                         if (row.status === "draft") {
                             uploadTarget = {
                                 id: row.id,
-                                nomor_bast: sebutan(row),
+                                nomor_bast: row.nomor_bast,
                                 tipe: row.tipe,
-                                nomor_belum_diisi:
-                                    row.tipe === "kehilangan" &&
-                                    row.nomor_bast === null,
                             };
                             uploadOpen = true;
                         } else {
