@@ -367,13 +367,13 @@
                     <Tarik />
                     <span class="flex flex-col">
                         Tarik
-                        {#if !row.bisa_ditarik}
+                        <!-- {#if !row.bisa_ditarik}
                             <span class="text-xs text-muted-foreground">
                                 {row.hilang
                                     ? "Dilaporkan hilang"
                                     : "BAST penyerahan belum selesai"}
                             </span>
-                        {/if}
+                        {/if} -->
                     </span>
                 </DropdownMenuItem>
             {/if}
@@ -401,11 +401,11 @@
                         <PackageX />
                         <span class="flex flex-col">
                             Hilang
-                            {#if !row.bisa_dilaporkan_hilang}
+                            <!-- {#if !row.bisa_dilaporkan_hilang}
                                 <span class="text-xs text-muted-foreground">
                                     BAST penyerahan belum selesai
                                 </span>
-                            {/if}
+                            {/if} -->
                         </span>
                     </DropdownMenuItem>
                 {/if}
@@ -679,7 +679,7 @@
                     <TableHead class="w-[26%] px-3 whitespace-normal">
                         {@render sortLabel("Perangkat", "nama")}
                     </TableHead>
-                    <TableHead class="w-[30%] px-3 whitespace-normal">
+                    <TableHead class="px-3 whitespace-normal">
                         {@render sortLabel("PD & Lokasi", "pd")}
                     </TableHead>
                     <TableHead class="w-[22%] px-3 whitespace-normal">
@@ -754,6 +754,12 @@
                         </TableCell>
                         <TableCell class="px-3 whitespace-normal">
                             {formatTanggal(row.tanggal_serah)}
+                            {#if !row.bisa_ditarik}
+                                <br />
+                                <span class="text-xs text-muted-foreground">
+                                    BAST belum selesai
+                                </span>
+                            {/if}
                         </TableCell>
                         {#if hasRowActions}
                             <TableCell class="px-3 text-right">

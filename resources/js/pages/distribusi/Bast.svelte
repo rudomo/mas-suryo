@@ -347,7 +347,7 @@
                 <Eye />
                 Lihat Detail
             </DropdownMenuItem>
-            {#if can("distribusi.view")}
+            {#if can("distribusi.view") && !barangDisabled(row)}
                 <DropdownMenuItem
                     class="gap-2.5 rounded-lg px-3 py-2"
                     disabled={barangDisabled(row)}
@@ -399,7 +399,7 @@
                     {/if}
                 </DropdownMenuItem>
             {/if}
-            {#if canUpdate}
+            {#if canUpdate && row.bisa_diubah && !kadaluarsa(row)}
                 <DropdownMenuItem
                     class="gap-2.5 rounded-lg px-3 py-2"
                     disabled={!row.bisa_diubah || kadaluarsa(row)}

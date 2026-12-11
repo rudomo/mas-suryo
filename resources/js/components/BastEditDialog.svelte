@@ -386,10 +386,6 @@
                                     value={data?.tanggal_hilang ?? ""}
                                     required
                                 />
-                                <p class="text-xs text-muted-foreground">
-                                    Satu tanggal untuk seluruh perangkat di
-                                    surat ini.
-                                </p>
                                 <InputError message={errors.tanggal_hilang} />
                             </div>
                         {/if}
@@ -440,16 +436,17 @@
                                     name="nomor_surat"
                                     autocomplete="off"
                                     maxlength={100}
+                                    placeholder="contoh: 000.1.7.3/KH/…/405.20/2026"
                                     bind:value={nomorSurat}
                                 />
-                                {#if contohNomor}
+                                <!-- {#if contohNomor}
                                     <p class="text-xs text-muted-foreground">
                                         Contoh format:
                                         <span class="font-mono break-all">
                                             {contohNomor}
                                         </span>
                                     </p>
-                                {/if}
+                                {/if} -->
                                 <p class="text-xs text-muted-foreground">
                                     Ketik nomor lengkap sesuai surat yang dibuat
                                     perangkat daerah. Kosongkan jika surat belum
