@@ -724,7 +724,7 @@
                                 class="truncate leading-snug font-medium"
                                 title={row.perangkat_daerah_nama}
                             >
-                                {row.perangkat_daerah_nama}
+                                {row.perangkat_daerah_kode}
                             </div>
                             <div
                                 class="text-xs text-muted-foreground [overflow-wrap:anywhere]"
@@ -795,14 +795,15 @@
                             <p class="text-xs text-muted-foreground">
                                 {row.kategori_nama}
                             </p>
-                            <p class="mt-2 text-xs leading-snug font-medium">
-                                {row.perangkat_daerah_nama}
-                            </p>
+
                             <div class="mt-2 flex flex-wrap items-center gap-2">
-                                <span class="text-xs text-muted-foreground">
-                                    {row.lokasi_penempatan}
-                                </span>
-                                <KondisiBadge nama={row.kondisi_nama} />
+                                <p class="mt-2 text-xs font-medium">
+                                    {row.perangkat_daerah_kode}
+                                </p>
+                                <KondisiBadge
+                                    nama={row.kondisi_nama}
+                                    class="ml-auto"
+                                />
                             </div>
                         </div>
                     </button>
@@ -815,6 +816,22 @@
 
                 {#if expandedId === row.id}
                     <dl class="mt-3 grid gap-2.5 border-t pt-3 text-xs">
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">
+                                Perangkat Daerah
+                            </dt>
+                            <dd class="font-mono font-medium break-all">
+                                {row.perangkat_daerah_nama}
+                            </dd>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">
+                                Lokasi Instalasi
+                            </dt>
+                            <dd class="font-mono font-medium break-all">
+                                {row.lokasi_penempatan}
+                            </dd>
+                        </div>
                         <div class="flex flex-col gap-1">
                             <dt class="text-muted-foreground">Serial Number</dt>
                             <dd class="font-mono font-medium break-all">
