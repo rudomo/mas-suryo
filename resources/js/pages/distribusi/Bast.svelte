@@ -57,6 +57,8 @@
     import { index as terpasangIndex } from "@/routes/distribusi/terpasang";
     import { index as hilangLogIndex } from "@/routes/log/perangkat_hilang";
     import { can } from "@/lib/can";
+    import FileText from "@lucide/svelte/icons/file-down";
+    import BastSuratController from "@/actions/App/Http/Controllers/Distribusi/BastSuratController";
 
     type SortKey = "tanggal" | "tipe" | "pd" | "pic" | "status";
     type TipeKey = "penyerahan" | "penarikan" | "kehilangan";
@@ -120,6 +122,7 @@
     const canUpdate = $derived(can("bast.update"));
     const canDelete = $derived(can("bast.delete_draft"));
     const canReupload = $derived(can("bast.reupload"));
+    const canPrint = $derived(can("bast.print"));
     let editOpen = $state(false);
     let editId = $state<number | null>(null);
     let hapusOpen = $state(false);
@@ -355,6 +358,19 @@
                         <span>Lihat Barang</span>
                         <!-- {@render alasanKadaluarsa(row)} -->
                     </div>
+                </DropdownMenuItem>
+            {/if}
+            {#if canPrint && row.tipe === "kehilangan"}
+                <DropdownMenuItem class="gap-2.5 rounded-lg px-3 py-2">
+                    {#snippet child({ props })}
+                        <a
+                            {...props}
+                            href={BastSuratController.kehilangan.url(row.id)}
+                        >
+                            <FileText />
+                            Unduh Surat
+                        </a>
+                    {/snippet}
                 </DropdownMenuItem>
             {/if}
             {#if tampilUnggah(row)}

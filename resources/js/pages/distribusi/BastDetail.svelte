@@ -42,6 +42,8 @@
     } from "@/components/ui/table";
     import { can } from "@/lib/can";
     import { show } from "@/routes/distribusi/bast";
+    import FileText from "@lucide/svelte/icons/file-down";
+    import BastSuratController from "@/actions/App/Http/Controllers/Distribusi/BastSuratController";
 
     type Pihak = {
         nama: string;
@@ -181,7 +183,8 @@
     const tampilHapusItem = $derived(
         can("distribusi.delete") && bast.bisa_hapus_item,
     );
-
+    // The Word letter exists only for a kehilangan letter, in every status.
+    const tampilUnduhSurat = $derived(kehilangan && can("bast.print"));
     /* ---------- helpers ---------- */
     const dateFormat = new Intl.DateTimeFormat("id-ID", {
         dateStyle: "medium",
@@ -374,6 +377,15 @@
             </div>
             <div class="flex shrink-0 flex-wrap items-center gap-2">
                 <BastSelesaiTombol {bast} />
+                {#if tampilUnduhSurat}
+                    <Button
+                        href={BastSuratController.kehilangan.url(bast.id)}
+                        variant="outline"
+                    >
+                        <FileText />
+                        Unduh Surat
+                    </Button>
+                {/if}
                 {#if tampilEdit}
                     <Button
                         type="button"
