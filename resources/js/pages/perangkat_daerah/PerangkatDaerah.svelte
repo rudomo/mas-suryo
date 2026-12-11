@@ -66,6 +66,9 @@
         pics_count: number;
         barangs_count: number;
         can_delete: boolean;
+        website: string | null;
+        email: string | null;
+        telepon: string | null;
     };
 
     let {
@@ -443,6 +446,22 @@
                             <dt class="text-muted-foreground">Alamat</dt>
                             <dd class="font-medium">{row.alamat ?? "-"}</dd>
                         </div>
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">Website</dt>
+                            <dd class="font-medium [overflow-wrap:anywhere]">
+                                {row.website ?? "-"}
+                            </dd>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">Email</dt>
+                            <dd class="font-medium [overflow-wrap:anywhere]">
+                                {row.email ?? "-"}
+                            </dd>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">Telepon</dt>
+                            <dd class="font-medium">{row.telepon ?? "-"}</dd>
+                        </div>
                     </dl>
                 {/if}
             </div>
@@ -459,8 +478,11 @@
 </div>
 
 <!-- Add / edit dialog -->
+<!-- Add / edit dialog -->
 <Dialog bind:open={formOpen}>
-    <DialogContent class="sm:max-w-lg">
+    <DialogContent
+        class="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-lg"
+    >
         <DialogHeader>
             <DialogTitle>
                 {editing ? "Edit Perangkat Daerah" : "Tambah Perangkat Daerah"}
@@ -477,69 +499,134 @@
                 {...editing
                     ? PerangkatDaerahController.update.form(editing.id)
                     : PerangkatDaerahController.store.form()}
-                class="space-y-4"
+                class="flex min-h-0 flex-col gap-4"
                 options={{ preserveScroll: true }}
                 onSuccess={() => (formOpen = false)}
             >
                 {#snippet children({ errors, processing })}
-                    <div class="grid gap-2">
-                        <Label for="pd-kode">Kode Perangkat Daerah</Label>
-                        <Input
-                            id="pd-kode"
-                            name="kode_perangkat_daerah"
-                            value={editing?.kode_perangkat_daerah ?? ""}
-                            maxlength={30}
-                            required
-                            autocomplete="off"
-                            class="font-mono"
-                        />
-                        <InputError message={errors.kode_perangkat_daerah} />
-                    </div>
-                    <div class="grid gap-2">
-                        <Label for="pd-kode-surat">Kode Surat (opsional)</Label>
-                        <Input
-                            id="pd-kode-surat"
-                            name="kode_surat"
-                            value={editing?.kode_surat ?? ""}
-                            maxlength={30}
-                            autocomplete="off"
-                            placeholder="405.10"
-                            class="font-mono"
-                        />
-                        <p class="text-xs text-muted-foreground">
-                            Contoh: 405.10 atau 405.21.1.1. Dipakai pada nomor
-                            surat kehilangan; tanpa kode ini surat kehilangan
-                            tidak bisa dibuat.
-                        </p>
-                        <InputError message={errors.kode_surat} />
-                    </div>
-                    <div class="grid gap-2">
-                        <Label for="pd-nama">Nama Perangkat Daerah</Label>
-                        <Input
-                            id="pd-nama"
-                            name="nama"
-                            value={editing?.nama ?? ""}
-                            maxlength={150}
-                            required
-                            autocomplete="off"
-                        />
-                        <InputError message={errors.nama} />
+                    <!-- Only this body scrolls; the header above and the footer below stay put. -->
+                    <div
+                        class="-m-1 min-h-0 flex-1 space-y-4 overflow-y-auto p-1"
+                    >
+                        <div class="grid gap-2">
+                            <Label for="pd-nama">Nama Perangkat Daerah</Label>
+                            <Input
+                                id="pd-nama"
+                                name="nama"
+                                value={editing?.nama ?? ""}
+                                maxlength={150}
+                                required
+                                autocomplete="off"
+                            />
+                            <InputError message={errors.nama} />
+                        </div>
+
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div class="grid content-start gap-2">
+                                <Label for="pd-kode">
+                                    Singkatan Perangkat Daerah
+                                </Label>
+                                <Input
+                                    id="pd-kode"
+                                    name="kode_perangkat_daerah"
+                                    value={editing?.kode_perangkat_daerah ?? ""}
+                                    maxlength={30}
+                                    required
+                                    autocomplete="off"
+                                    class="font-mono"
+                                    placeholder="Dindik, kominfo"
+                                />
+                                <InputError
+                                    message={errors.kode_perangkat_daerah}
+                                />
+                            </div>
+                            <div class="grid content-start gap-2">
+                                <Label for="pd-kode-surat">
+                                    Kode Surat (opsional)
+                                </Label>
+                                <Input
+                                    id="pd-kode-surat"
+                                    name="kode_surat"
+                                    value={editing?.kode_surat ?? ""}
+                                    maxlength={30}
+                                    autocomplete="off"
+                                    placeholder="405.10"
+                                    class="font-mono"
+                                />
+                                <InputError message={errors.kode_surat} />
+                            </div>
+                            <!-- <p
+                                class="text-xs text-muted-foreground sm:col-span-2"
+                            >
+                                Kode Surat, contoh: 405.10 atau 405.21.1.1.
+                                Dipakai pada nomor surat kehilangan; tanpa kode
+                                ini surat kehilangan tidak bisa dibuat.
+                            </p> -->
+                        </div>
+
+                        <div class="grid gap-2">
+                            <Label for="pd-alamat">Alamat</Label>
+                            <Textarea
+                                id="pd-alamat"
+                                name="alamat"
+                                value={editing?.alamat ?? ""}
+                                maxlength={1000}
+                                rows={3}
+                                required
+                            />
+                            <InputError message={errors.alamat} />
+                        </div>
+
+                        <div class="grid gap-2">
+                            <Label for="pd-website">Website (opsional)</Label>
+                            <Input
+                                id="pd-website"
+                                name="website"
+                                value={editing?.website ?? ""}
+                                maxlength={255}
+                                autocomplete="off"
+                                placeholder="dinas.ponorogo.go.id"
+                            />
+                            <!-- <p class="text-xs text-muted-foreground">
+                                Tulis tanpa https://. Hanya dicetak pada surat,
+                                tidak ditampilkan sebagai tautan.
+                            </p> -->
+                            <InputError message={errors.website} />
+                        </div>
+
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div class="grid content-start gap-2">
+                                <Label for="pd-email">Email (opsional)</Label>
+                                <Input
+                                    id="pd-email"
+                                    name="email"
+                                    type="email"
+                                    value={editing?.email ?? ""}
+                                    maxlength={255}
+                                    autocomplete="off"
+                                    placeholder="dinas@ponorogo.go.id"
+                                />
+                                <InputError message={errors.email} />
+                            </div>
+                            <div class="grid content-start gap-2">
+                                <Label for="pd-telepon">
+                                    Telepon (opsional)
+                                </Label>
+                                <Input
+                                    id="pd-telepon"
+                                    name="telepon"
+                                    type="tel"
+                                    value={editing?.telepon ?? ""}
+                                    maxlength={30}
+                                    autocomplete="off"
+                                    placeholder="0352-480000"
+                                />
+                                <InputError message={errors.telepon} />
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="grid gap-2">
-                        <Label for="pd-alamat">Alamat</Label>
-                        <Textarea
-                            id="pd-alamat"
-                            name="alamat"
-                            value={editing?.alamat ?? ""}
-                            maxlength={1000}
-                            rows={3}
-                            required
-                        />
-                        <InputError message={errors.alamat} />
-                    </div>
-
-                    <DialogFooter>
+                    <DialogFooter class="shrink-0">
                         <Button
                             type="button"
                             variant="outline"
