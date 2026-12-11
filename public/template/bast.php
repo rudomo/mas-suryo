@@ -1220,13 +1220,14 @@
                 : `Perangkat tersebut merupakan aset inventaris Bidang Aptika, Dinas Kominfo Kabupaten Ponorogo yang dipinjampakaikan untuk mendukung kelancaran konektivitas jaringan pemerintahan pada Perangkat Daerah terkait.`;
 
             return `<div id="bastPrintArea" class="bast-paper bg-white text-slate-900 text-[13px] px-[5.5rem] py-10">
-                <div class="flex items-center gap-4 pb-4 border-b-4 border-double border-slate-900">
+                <div class="flex items-center gap-4 pb-2 border-b-2">
                     <div class="w-[90px] h-[90px] shrink-0 flex items-center justify-center"><img src="src/logo.png" alt="Logo" class="max-w-full max-h-full object-contain" onerror="this.style.display='none'"></div>
                     <div class="flex-1 text-center">
-                        <p class="text-[15px] font-bold uppercase tracking-wide">Pemerintah Kabupaten Ponorogo</p>
-                        <p class="text-lg font-extrabold uppercase tracking-tight">Dinas Komunikasi, Informatika dan Statistik</p>
-                        <p class="text-xs text-slate-700 mt-0.5">Jalan Ir. H. Juanda Nomor 19, Tonatan, Ponorogo, Kabupaten Ponorogo, Jawa Timur 63418</p>
-                        <p class="text-[11px] text-slate-600">Laman: kominfo.ponorogo.go.id • Pos-el: kominfo@ponorogo.go.id</p>
+                        <p class="text-[15px] font-bold uppercase">Pemerintah Kabupaten Ponorogo</p>
+                        <p class="text-lg font-extrabold uppercase">Dinas Komunikasi, Informatika dan Statistik</p>
+                        <p class="text-xs mt-0.5">Jl. Ir. H Juanda No.198, Tonatan, Ponorogo, Jawa Timur 63418</p>
+                        <p class="text-xs mt-0.5">Telepon/Faksimile 0352-3592999</p>
+                        <p class="text-xs mt-0.5">Laman: kominfo.ponorogo.go.id, Pos-el: kominfo@ponorogo.go.id</p>
                     </div>
                 </div>
                 <div class="text-center my-6">
@@ -1250,20 +1251,22 @@
                 </table>
                 ${r.catatan ? `<p class="text-xs text-slate-700 mb-4"><strong>Catatan:</strong> ${escHtml(r.catatan)}</p>` : ""}
                 <p class="leading-relaxed text-justify mb-6">${kalimatPenutup}</p>
-                <div class="bast-sign grid grid-cols-2 gap-8 text-xs text-center pt-4">
+                <div class="bast-sign grid grid-cols-2 gap-8 text-xs pt-4">
                     <div>
+                        <p> </p>
                         <p class="font-semibold">PIHAK KEDUA,</p>
-                        <p class="text-slate-600">${isPenarikan ? "Yang Menyerahkan," : "Yang Menerima / Mengetahui,"}</p>
+                        <p class="text-slate-600">"Yang Menerima,</p>
                         <div class="h-20"></div>
                         <p class="font-bold underline">${escHtml(p2.nama)}</p>
                         <p class="text-[11px] text-slate-600">NIP. ${escHtml(p2.nip)}</p>
                     </div>
-                    <div>
+                    <div class="ps-4">
+                        <p>Ponorogo, 20 Mei 2026</p>
                         <p class="font-semibold">PIHAK KESATU,</p>
-                        <p class="text-slate-600">Tim Teknis Dinas Kominfo Kab. Ponorogo,</p>
+                        <p class="text-slate-600">Yang menyerahkan,</p>
                         <div class="h-20"></div>
                         <p class="font-bold underline">${escHtml(a.nama)}</p>
-                        <p class="text-[11px] text-slate-600">Bidang Aplikasi Informatika (APTIKA)</p>
+                        <p class="text-[11px] text-slate-600">NIP. 198605242019031004</p>
                     </div>
                 </div>
             </div>`;
