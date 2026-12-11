@@ -18,15 +18,17 @@ class PerangkatDaerahRequest extends FormRequest
     {
         $trimmed = [];
 
-        foreach (['kode_perangkat_daerah', 'kode_surat', 'nama', 'alamat'] as $field) {
+        foreach (['kode_perangkat_daerah', 'kode_surat', 'nama', 'alamat', 'website', 'email', 'telepon'] as $field) {
             if (is_string($this->input($field))) {
                 $trimmed[$field] = trim($this->input($field));
             }
         }
 
-        // Kode surat is optional: an empty box is saved as NULL.
-        if (($trimmed['kode_surat'] ?? null) === '') {
-            $trimmed['kode_surat'] = null;
+        // Optional fields: an empty box is saved as NULL.
+        foreach (['kode_surat', 'website', 'email', 'telepon'] as $field) {
+            if (($trimmed[$field] ?? null) === '') {
+                $trimmed[$field] = null;
+            }
         }
 
         $this->merge($trimmed);
@@ -48,6 +50,9 @@ class PerangkatDaerahRequest extends FormRequest
                 Rule::unique('perangkat_daerahs', 'kode_perangkat_daerah')->ignore($ignoreId),
             ],
             'kode_surat' => ['nullable', 'string', 'max:30', 'regex:/^\d+(\.\d+)*$/'],
+            'website' => ['nullable', 'string', 'max:255'],
+            'email' => ['nullable', 'string', 'email', 'max:255'],
+            'telepon' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+\-().\s]+$/'],
             'nama' => [
                 'required',
                 'string',
@@ -69,6 +74,11 @@ class PerangkatDaerahRequest extends FormRequest
             'kode_perangkat_daerah.unique' => 'Nama atau Kode Perangkat Daerah sudah terdaftar.',
             'kode_surat.max' => 'Kode Surat maksimal 30 karakter.',
             'kode_surat.regex' => 'Kode Surat hanya boleh berisi angka dan titik, contoh: 405.10 atau 405.21.1.1.',
+            'website.max' => 'Website maksimal 255 karakter.',
+            'email.email' => 'Email tidak valid.',
+            'email.max' => 'Email maksimal 255 karakter.',
+            'telepon.max' => 'Telepon maksimal 30 karakter.',
+            'telepon.regex' => 'Telepon hanya boleh berisi angka, spasi, dan tanda + - ( ) .',
             'nama.required' => 'Nama Perangkat Daerah wajib diisi.',
             'nama.max' => 'Nama Perangkat Daerah maksimal 150 karakter.',
             'nama.unique' => 'Nama atau Kode Perangkat Daerah sudah terdaftar.',

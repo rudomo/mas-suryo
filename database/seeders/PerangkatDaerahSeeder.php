@@ -10,15 +10,21 @@ class PerangkatDaerahSeeder extends Seeder
     /** Same rule as PerangkatDaerahRequest: digit groups separated by single dots, max 30. */
     private const POLA_KODE_SURAT = '/^\d+(\.\d+)*$/';
 
+    /** Same rule as PerangkatDaerahRequest: digits, spaces and + - ( ) . only, max 30. */
+    private const POLA_TELEPON = '/^[0-9+\-().\s]+$/';
+
     /**
      * Source: database/seeders/data/perangkat_daerah.csv
-     * (header: nama,alamat and, optional, kode_perangkat_daerah,kode_surat).
+     * (header: nama;alamat;kode_perangkat_daerah;kode_surat;website;email;telepon, delimiter ; or ,
+     * is detected from the first line; only nama is required, the other columns may be missing).
      *
-     * Safe to run again: names are matched case-insensitively, deleted rows stay deleted and
-     * existing values are never overwritten. A row that already exists is only COMPLETED: an empty
-     * alamat, kode_perangkat_daerah or kode_surat is filled in from the file. A kode_perangkat_daerah
-     * that another PD already uses (the column is unique) and a kode_surat that is not made of
-     * numbers and dots are skipped and counted at the end.
+     * Safe to run again: names are matched case-insensitively and deleted rows stay deleted.
+     * - alamat, kode_perangkat_daerah and kode_surat are only COMPLETED: an existing value is never
+     *   overwritten, an empty one is filled in from the file.
+     * - website, email and telepon are OVERWRITTEN: the file is the source of truth. An empty cell
+     *   in the file never blanks a value that is already in the database.
+     * A kode_perangkat_daerah that another PD already uses (the column is unique), a kode_surat that
+     * is not made of numbers and dots, and an invalid email or telepon are skipped and counted at the end.
      */
     public function run(): void
     {
@@ -40,7 +46,7 @@ class PerangkatDaerahSeeder extends Seeder
             (array) fgetcsv($handle, 0, $delimiter),
         );
 
-        $created = $filled = $skipped = $kodeBentrok = $suratTidakValid = 0;
+        $created = $filled = $skipped = $kodeBentrok = $suratTidakValid = $kontakTidakValid = 0;
 
         while (($row = fgetcsv($handle, 0, $delimiter)) !== false) {
             if (count($row) !== count($header)) {
@@ -52,6 +58,9 @@ class PerangkatDaerahSeeder extends Seeder
             $alamat = trim((string) ($data['alamat'] ?? ''));
             $kode = trim((string) ($data['kode_perangkat_daerah'] ?? ''));
             $kodeSurat = trim((string) ($data['kode_surat'] ?? ''));
+            $website = trim((string) ($data['website'] ?? ''));
+            $email = trim((string) ($data['email'] ?? ''));
+            $telepon = trim((string) ($data['telepon'] ?? ''));
 
             if ($nama === '') {
                 continue;
@@ -60,6 +69,21 @@ class PerangkatDaerahSeeder extends Seeder
             if ($kodeSurat !== '' && (strlen($kodeSurat) > 30 || ! preg_match(self::POLA_KODE_SURAT, $kodeSurat))) {
                 $suratTidakValid++;
                 $kodeSurat = '';
+            }
+
+            if ($website !== '' && strlen($website) > 255) {
+                $kontakTidakValid++;
+                $website = '';
+            }
+
+            if ($email !== '' && (strlen($email) > 255 || ! filter_var($email, FILTER_VALIDATE_EMAIL))) {
+                $kontakTidakValid++;
+                $email = '';
+            }
+
+            if ($telepon !== '' && (strlen($telepon) > 30 || ! preg_match(self::POLA_TELEPON, $telepon))) {
+                $kontakTidakValid++;
+                $telepon = '';
             }
 
             $existing = PerangkatDaerah::withTrashed()
@@ -78,6 +102,9 @@ class PerangkatDaerahSeeder extends Seeder
                     'alamat' => $alamat ?: null,
                     'kode_perangkat_daerah' => $kode ?: null,
                     'kode_surat' => $kodeSurat ?: null,
+                    'website' => $website ?: null,
+                    'email' => $email ?: null,
+                    'telepon' => $telepon ?: null,
                 ]);
                 $created++;
 
@@ -104,6 +131,13 @@ class PerangkatDaerahSeeder extends Seeder
                 $fill['kode_surat'] = $kodeSurat;
             }
 
+            // Contact data is overwritten from the file, but only when the cell has a value.
+            foreach (['website' => $website, 'email' => $email, 'telepon' => $telepon] as $field => $value) {
+                if ($value !== '' && $existing->{$field} !== $value) {
+                    $fill[$field] = $value;
+                }
+            }
+
             if ($fill !== []) {
                 $existing->update($fill);
                 $filled++;
@@ -115,8 +149,9 @@ class PerangkatDaerahSeeder extends Seeder
         fclose($handle);
 
         $this->command?->info(
-            "Perangkat daerah: {$created} baru, {$filled} dilengkapi, {$skipped} dilewati, "
-            ."{$kodeBentrok} kode perangkat daerah bentrok/terlalu panjang, {$suratTidakValid} kode surat tidak valid.",
+            "Perangkat daerah: {$created} baru, {$filled} dilengkapi/diperbarui, {$skipped} dilewati, "
+            ."{$kodeBentrok} kode perangkat daerah bentrok/terlalu panjang, {$suratTidakValid} kode surat tidak valid, "
+            ."{$kontakTidakValid} website/email/telepon tidak valid.",
         );
     }
 
