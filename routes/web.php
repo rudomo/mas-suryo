@@ -20,6 +20,7 @@ use App\Http\Controllers\Distribusi\BastFileController;
 use App\Http\Controllers\Distribusi\PenarikanController;
 use App\Http\Controllers\Distribusi\HilangController;
 use App\Http\Controllers\Log\PerangkatHilangController;
+use App\Http\Controllers\Distribusi\BastSuratController;
 
 Route::inertia('/', 'Welcome')->name('home');
 
@@ -187,6 +188,9 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::get('bast/{bast}/file-lama/{log}', [BastFileController::class, 'lama'])
             ->middleware('permission:bast.file_log')
             ->name('bast.file_lama');
+        Route::get('bast/{bast}/surat-kehilangan', [BastSuratController::class, 'kehilangan'])
+            ->middleware('permission:bast.print')
+            ->name('bast.surat_kehilangan');
     });
     // -------------------------------------- Log
     Route::prefix('log')->name('log.')->group(function () {
