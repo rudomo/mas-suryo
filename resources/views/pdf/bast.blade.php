@@ -196,7 +196,7 @@
         <tbody>
             @foreach ($baris as $i => $b)
                 <tr>
-                    <td style="text-align: center;">{{ $i + 1 }}</td>
+                    <td style="text-align: center;">{{ $i + 1 }}.</td>
                     <td>{{ $b['kode'] }}<br>
                         <span class="kecil">{{ $b['serial'] }}</span>
                     </td>
@@ -244,14 +244,14 @@
             <td></td>
         </tr>
         <tr>
-            <td><strong style="text-decoration: underline;">{{ $pihakDua['nama'] }}</strong></td>
+            <td><strong style="text-decoration: underline;">{{ $pihakDua['nama'] }}</strong><br>NIP. {{ $pihakDua['nip'] }}</td>
             <td></td>
-            <td><strong style="text-decoration: underline;">{{ $pihakSatu['nama'] }}</strong></td>
+            <td><strong style="text-decoration: underline;">{{ $pihakSatu['nama'] }}</strong><br>NIP. {{ $pihakSatu['nip'] }}</td>
         </tr>
         <tr>
-            <td>NIP. {{ $pihakDua['nip'] }}</td>
             <td></td>
-            <td>NIP. {{ $pihakSatu['nip'] }}</td>
+            <td></td>
+            <td></td>
         </tr>
     </table>
 </body>

@@ -44,6 +44,7 @@
     import { show } from "@/routes/distribusi/bast";
     import FileText from "@lucide/svelte/icons/file-down";
     import BastSuratController from "@/actions/App/Http/Controllers/Distribusi/BastSuratController";
+    import BastPdfController from "@/actions/App/Http/Controllers/Distribusi/BastPdfController";
 
     type Pihak = {
         nama: string;
@@ -185,6 +186,8 @@
     );
     // The Word letter exists only for a kehilangan letter, in every status.
     const tampilUnduhSurat = $derived(kehilangan && can("bast.print"));
+    // The PDF exists for penyerahan and penarikan, in every status.
+    const tampilCetakPdf = $derived(!kehilangan && can("bast.print"));
     /* ---------- helpers ---------- */
     const dateFormat = new Intl.DateTimeFormat("id-ID", {
         dateStyle: "medium",
@@ -376,6 +379,17 @@
                 </h1>
             </div>
             <div class="flex shrink-0 flex-wrap items-center gap-2">
+                {#if tampilCetakPdf}
+                    <Button
+                        href={BastPdfController.show.url(bast.id)}
+                        target="_blank"
+                        rel="noopener"
+                        variant="outline"
+                    >
+                        <FileText />
+                        Cetak PDF
+                    </Button>
+                {/if}
                 <BastSelesaiTombol {bast} />
                 {#if tampilUnduhSurat}
                     <Button
