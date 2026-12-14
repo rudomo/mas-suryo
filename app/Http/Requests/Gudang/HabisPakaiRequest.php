@@ -6,6 +6,7 @@ use App\Enums\TipeKategori;
 use App\Rules\UniqueKodeAset;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use App\Rules\KodeAsetFormat;
 
 class HabisPakaiRequest extends FormRequest
 {

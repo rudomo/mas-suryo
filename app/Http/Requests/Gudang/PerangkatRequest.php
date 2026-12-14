@@ -7,6 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use App\Rules\UniqueKodeAset;
 use App\Models\Kondisi;
+use App\Rules\KodeAsetFormat;
 
 class PerangkatRequest extends FormRequest
 {
@@ -55,6 +56,7 @@ class PerangkatRequest extends FormRequest
                 'required',
                 'string',
                 'max:50',
+                new KodeAsetFormat(),
                 new UniqueKodeAset('barangs', $this->route('barang')?->getKey()),
             ],
                         'kondisi_id' => [
