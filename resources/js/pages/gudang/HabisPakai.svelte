@@ -65,7 +65,7 @@
     } from "@/components/ui/table";
     import { Textarea } from "@/components/ui/textarea";
     import { can } from "@/lib/can";
-    import { isValidSerial } from "@/lib/kodeScan";
+    import { findByScan, isValidSerial } from "@/lib/kodeScan";
 
     // shotcut to log
     import History from "@lucide/svelte/icons/history";
@@ -156,7 +156,13 @@
         activeFilterCount > 0 || search.trim() !== "",
     );
 
+    // Kode just scanned: once the reload finishes, one exact match opens the stock dialog.
+    let pendingScan: string | null = null;
+
     function apply() {
+        const scan = pendingScan;
+        pendingScan = null;
+
         const params: Record<string, string | number> = {};
 
         if (search.trim() !== "") params.q = search.trim();
@@ -175,6 +181,16 @@
             preserveScroll: true,
             replace: true,
             only: ["barangs", "filters"],
+            onSuccess: (visit) => {
+                if (scan === null || !canStok) return;
+
+                const rows = (
+                    visit.props as unknown as { barangs: { data: Row[] } }
+                ).barangs.data;
+                const hits = findByScan(rows, scan, (row) => [row.kode]);
+
+                if (hits.length === 1) openStok(hits[0], "keluar");
+            },
         });
     }
 
@@ -462,6 +478,7 @@
                     <ScanButton
                         onscan={(scanned) => {
                             search = scanned;
+                            pendingScan = scanned;
                             clearTimeout(searchTimer);
                             changed();
                         }}
@@ -936,6 +953,30 @@
 
         {#if stokTarget}
             {@const target = stokTarget}
+            {#if stokMode !== "koreksi"}
+                <div
+                    class="grid grid-cols-2 gap-2"
+                    role="group"
+                    aria-label="Jenis mutasi stok"
+                >
+                    <Button
+                        type="button"
+                        variant={stokMode === "masuk" ? "default" : "outline"}
+                        aria-pressed={stokMode === "masuk"}
+                        onclick={() => (stokMode = "masuk")}
+                    >
+                        Tambah
+                    </Button>
+                    <Button
+                        type="button"
+                        variant={stokMode === "keluar" ? "default" : "outline"}
+                        aria-pressed={stokMode === "keluar"}
+                        onclick={() => (stokMode = "keluar")}
+                    >
+                        Pakai
+                    </Button>
+                </div>
+            {/if}
             {#key `${target.id}-${stokMode}`}
                 <Form
                     {...HabisPakaiController.mutasi.form(target.id)}
