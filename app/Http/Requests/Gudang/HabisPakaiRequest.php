@@ -43,6 +43,7 @@ class HabisPakaiRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:50',
+                new KodeAsetFormat(),
                 new UniqueKodeAset('barang_habis_pakais', $this->route('barangHabisPakai')?->getKey()),
             ],
             'kategori_barang_id' => [
