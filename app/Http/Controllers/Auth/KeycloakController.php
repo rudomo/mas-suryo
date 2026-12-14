@@ -64,7 +64,6 @@ class KeycloakController extends Controller
     }
 
     /** Normal login: only people who already have an account here; nobody is created. */
-    /** Normal login: only people who already have an account here; nobody is created. */
     private function login(Request $request, array $claims): RedirectResponse
     {
         $user = User::matchKeycloak($claims);
