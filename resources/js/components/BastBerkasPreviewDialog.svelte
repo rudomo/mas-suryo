@@ -14,8 +14,11 @@
     let {
         open = $bindable(false),
         bast,
+        src,
     }: {
         open?: boolean;
+        /** File address; defaults to the admin BAST file route. */
+        src?: string;
         bast: {
             id: number;
             nomor_bast: string | null;
@@ -27,7 +30,7 @@
         };
     } = $props();
 
-    const alamat = $derived(BastFileController.show.url(bast.id));
+    const alamat = $derived(src ?? BastFileController.show.url(bast.id));
     const pdf = $derived(bast.file?.mime === "application/pdf");
     const gambar = $derived(bast.file?.mime?.startsWith("image/") ?? false);
 </script>
