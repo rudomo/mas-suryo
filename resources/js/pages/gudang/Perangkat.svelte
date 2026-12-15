@@ -72,6 +72,8 @@
     import PasangDialog, {
         type PasangOptions,
     } from "@/components/PasangDialog.svelte";
+    import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+    import GudangKondisiDialog from "@/components/GudangKondisiDialog.svelte";
 
     type SortKey = "nama" | "serial" | "lokasi" | "kondisi" | "tahun";
     type Row = {
@@ -136,6 +138,8 @@
     let hilangTarget = $state<Row | null>(null);
     let pasangOpen = $state(false);
     let pasangTarget = $state<Row | null>(null);
+    let kondisiOpen = $state(false);
+    let kondisiTarget = $state<Row | null>(null);
 
     /* ---------- list: everything is done on the server, the URL holds the state ---------- */
     let search = $state(filters.q);
@@ -274,7 +278,6 @@
     function openEdit(row: Row) {
         editing = row;
         formKategori = String(row.kategori_barang_id);
-        formKondisi = String(row.kondisi_id);
         formOpen = true;
     }
 
@@ -313,6 +316,16 @@
                 >
                     <Pencil />
                     Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    onSelect={() => {
+                        kondisiTarget = row;
+                        kondisiOpen = true;
+                    }}
+                >
+                    <RefreshCw />
+                    Ubah Kondisi
                 </DropdownMenuItem>
             {/if}
             {#if canPasang && row.can_pasang}
@@ -355,6 +368,11 @@
 {/snippet}
 
 <GudangHilangDialog bind:open={hilangOpen} barang={hilangTarget} />
+<GudangKondisiDialog
+    bind:open={kondisiOpen}
+    barang={kondisiTarget}
+    {kondisiOptions}
+/>
 
 {#if pasangOptions && pasangTarget}
     <PasangDialog
@@ -797,33 +815,35 @@
                             <InputError message={errors.kode} />
                         </div>
 
-                        <div class="grid gap-2 content-start">
-                            <Label for="perangkat-kondisi">Kondisi</Label>
-                            <Select
-                                type="single"
-                                name="kondisi_id"
-                                bind:value={formKondisi}
-                            >
-                                <SelectTrigger
-                                    id="perangkat-kondisi"
-                                    class="w-full"
+                        {#if !editing}
+                            <div class="grid gap-2 content-start">
+                                <Label for="perangkat-kondisi">Kondisi</Label>
+                                <Select
+                                    type="single"
+                                    name="kondisi_id"
+                                    bind:value={formKondisi}
                                 >
-                                    {formKondisiLabel}
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {#each kondisiOptions as option (option.id)}
-                                        <SelectItem
-                                            value={String(option.id)}
-                                            label={option.kondisi}
-                                        />
-                                    {/each}
-                                </SelectContent>
-                            </Select>
-                            <!-- <p class="text-xs text-muted-foreground">
-                                Perubahan kondisi dicatat di riwayat kondisi.
-                            </p> -->
-                            <InputError message={errors.kondisi_id} />
-                        </div>
+                                    <SelectTrigger
+                                        id="perangkat-kondisi"
+                                        class="w-full"
+                                    >
+                                        {formKondisiLabel}
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {#each kondisiOptions as option (option.id)}
+                                            <SelectItem
+                                                value={String(option.id)}
+                                                label={option.kondisi}
+                                            />
+                                        {/each}
+                                    </SelectContent>
+                                </Select>
+                                <!-- <p class="text-xs text-muted-foreground">
+                                    Perubahan kondisi dicatat di riwayat kondisi.
+                                </p> -->
+                                <InputError message={errors.kondisi_id} />
+                            </div>
+                        {/if}
 
                         <div class="grid gap-2 content-start">
                             <Label for="perangkat-tahun">Tahun Pengadaan</Label>
