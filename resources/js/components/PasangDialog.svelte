@@ -51,10 +51,13 @@
         open = $bindable(false),
         options,
         initialBarangId = null,
+        lockBarang = false,
     }: {
         open?: boolean;
         options: PasangOptions;
         initialBarangId?: number | null;
+        /** Show the preselected device as read-only instead of a picker. */
+        lockBarang?: boolean;
     } = $props();
 
     /** Value of the BAST select that means "create a new BAST". */
@@ -226,28 +229,44 @@
                                 Perangkat
                                 <span class="text-destructive">*</span>
                             </Label>
-                            <SearchableSelect
-                                bind:this={barangSelect}
-                                id="pasang-barang"
-                                name="barang_id"
-                                bind:value={barang}
-                                options={barangOptions}
-                                placeholder="Cari nama perangkat, SN, atau kode…"
-                                emptyText="Tidak ada perangkat yang tersedia."
-                                required
-                                hideHintOnMobile
-                                class="min-w-0"
-                            >
-                                {#snippet actions()}
-                                    <ScanButton
-                                        onscan={onScanBarang}
-                                        title="Pindai QR Perangkat"
-                                        validate={isValidSerial}
-                                        rejectedText="QR terdeteksi, tetapi isinya tidak dapat dipakai untuk mencari."
-                                        class="size-7 rounded-lg border-transparent bg-transparent text-muted-foreground shadow-none active:not-aria-[haspopup]:translate-y-0 dark:border-transparent dark:bg-transparent"
-                                    />
-                                {/snippet}
-                            </SearchableSelect>
+                            {#if lockBarang}
+                                <input
+                                    type="hidden"
+                                    name="barang_id"
+                                    value={barang}
+                                />
+                                <Input
+                                    id="pasang-barang"
+                                    value={selectedBarang
+                                        ? `${selectedBarang.nama} — ${selectedBarang.kategori_nama}`
+                                        : ""}
+                                    readonly
+                                    class="bg-muted/50"
+                                />
+                            {:else}
+                                <SearchableSelect
+                                    bind:this={barangSelect}
+                                    id="pasang-barang"
+                                    name="barang_id"
+                                    bind:value={barang}
+                                    options={barangOptions}
+                                    placeholder="Cari nama perangkat, SN, atau kode…"
+                                    emptyText="Tidak ada perangkat yang tersedia."
+                                    required
+                                    hideHintOnMobile
+                                    class="min-w-0"
+                                >
+                                    {#snippet actions()}
+                                        <ScanButton
+                                            onscan={onScanBarang}
+                                            title="Pindai QR Perangkat"
+                                            validate={isValidSerial}
+                                            rejectedText="QR terdeteksi, tetapi isinya tidak dapat dipakai untuk mencari."
+                                            class="size-7 rounded-lg border-transparent bg-transparent text-muted-foreground shadow-none active:not-aria-[haspopup]:translate-y-0 dark:border-transparent dark:bg-transparent"
+                                        />
+                                    {/snippet}
+                                </SearchableSelect>
+                            {/if}
                             <InputError message={errors.barang_id} />
                         </div>
 

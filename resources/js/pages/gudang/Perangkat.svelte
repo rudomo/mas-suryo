@@ -68,6 +68,10 @@
     import SerialInput from "@/components/SerialInput.svelte";
     import GudangHilangDialog from "@/components/GudangHilangDialog.svelte";
     import PackageX from "@lucide/svelte/icons/package-x";
+    import InstallDevice from "@lucide/svelte/icons/hard-drive-download";
+    import PasangDialog, {
+        type PasangOptions,
+    } from "@/components/PasangDialog.svelte";
 
     type SortKey = "nama" | "serial" | "lokasi" | "kondisi" | "tahun";
     type Row = {
@@ -84,6 +88,7 @@
         kondisi_id: number;
         kondisi_nama: string;
         can_delete: boolean;
+        can_pasang: boolean;
     };
     type KategoriOption = { id: number; nama: string; icon: string | null };
     type KondisiOption = { id: number; kondisi: string };
@@ -94,6 +99,7 @@
         kategoriOptions,
         kondisiOptions,
         lokasiOptions,
+        pasangOptions = null,
     }: {
         barangs: {
             data: Row[];
@@ -112,16 +118,24 @@
         kategoriOptions: KategoriOption[];
         kondisiOptions: KondisiOption[];
         lokasiOptions: string[];
+        pasangOptions?: PasangOptions | null;
     } = $props();
 
     const canCreate = $derived(can("barang.create"));
     const canUpdate = $derived(can("barang.update"));
     const canDelete = $derived(can("barang.delete"));
     const canHilang = $derived(can("hilang.record"));
-    const hasRowActions = $derived(canUpdate || canHilang || canDelete);
+    const canPasang = $derived(
+        can("distribusi.create") && pasangOptions !== null,
+    );
+    const hasRowActions = $derived(
+        canUpdate || canHilang || canDelete || canPasang,
+    );
 
     let hilangOpen = $state(false);
     let hilangTarget = $state<Row | null>(null);
+    let pasangOpen = $state(false);
+    let pasangTarget = $state<Row | null>(null);
 
     /* ---------- list: everything is done on the server, the URL holds the state ---------- */
     let search = $state(filters.q);
@@ -301,6 +315,18 @@
                     Edit
                 </DropdownMenuItem>
             {/if}
+            {#if canPasang && row.can_pasang}
+                <DropdownMenuItem
+                    class="gap-2.5 rounded-lg px-3 py-2"
+                    onSelect={() => {
+                        pasangTarget = row;
+                        pasangOpen = true;
+                    }}
+                >
+                    <InstallDevice />
+                    Pasang Alat
+                </DropdownMenuItem>
+            {/if}
             {#if canHilang}
                 <DropdownMenuItem
                     class="gap-2.5 rounded-lg px-3 py-2"
@@ -329,6 +355,15 @@
 {/snippet}
 
 <GudangHilangDialog bind:open={hilangOpen} barang={hilangTarget} />
+
+{#if pasangOptions && pasangTarget}
+    <PasangDialog
+        bind:open={pasangOpen}
+        options={pasangOptions}
+        initialBarangId={pasangTarget.id}
+        lockBarang
+    />
+{/if}
 
 {#snippet sortLabel(label: string, key: SortKey)}
     <button
@@ -380,9 +415,7 @@
                     bind:value={search}
                     oninput={onSearchInput}
                 />
-                <div
-                    class="absolute inset-y-0 right-0.5 flex items-center"
-                >
+                <div class="absolute inset-y-0 right-0.5 flex items-center">
                     <ScanButton
                         onscan={(scanned) => {
                             search = scanned;
