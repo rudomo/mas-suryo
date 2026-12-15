@@ -17,7 +17,7 @@ class RolesAndPermissionsSeeder extends Seeder
 
         'distribusi.view', 'distribusi.create', 'distribusi.update', 'distribusi.delete', 'distribusi.print',
 
-        'bast.view', 'bast.update', 'bast.close', 'bast.delete_draft', 'bast.print', 'bast.reupload', 'bast.file_log',
+        'bast.view', 'bast.update', 'bast.close', 'bast.delete_draft', 'bast.print', 'bast.reupload', 'bast.file_log', 'bast.view_own',
 
         'perangkat_daerah.view', 'perangkat_daerah.create', 'perangkat_daerah.update', 'perangkat_daerah.delete',
 
@@ -47,6 +47,8 @@ class RolesAndPermissionsSeeder extends Seeder
         'hilang.view', 'hilang.record',
     ];
 
+    public const PIC_PERMISSIONS = ['bast.view_own'];
+
     public function run(): void
     {
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
@@ -64,7 +66,8 @@ class RolesAndPermissionsSeeder extends Seeder
         $teknisi = Role::firstOrCreate(['name' => 'teknisi', 'guard_name' => 'web']);
         $teknisi->syncPermissions(self::TEKNISI_PERMISSIONS);
 
-        Role::firstOrCreate(['name' => 'pic', 'guard_name' => 'web']);
+        $pic = Role::firstOrCreate(['name' => 'pic', 'guard_name' => 'web']);
+        $pic->syncPermissions(self::PIC_PERMISSIONS);
 
         if ($user = User::first()) {
             $user->assignRole($admin);

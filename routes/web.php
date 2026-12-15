@@ -1,28 +1,28 @@
 <?php
 
-
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\KeycloakController;
-use App\Http\Controllers\Pic\PublicPicInviteController;
+use App\Http\Controllers\Distribusi\BastController;
+use App\Http\Controllers\Distribusi\BastFileController;
+use App\Http\Controllers\Distribusi\BastPdfController;
+use App\Http\Controllers\Distribusi\BastPerangkatController;
+use App\Http\Controllers\Distribusi\BastSuratController;
+use App\Http\Controllers\Distribusi\HilangController;
+use App\Http\Controllers\Distribusi\PenarikanController;
+use App\Http\Controllers\Distribusi\PerangkatTerpasangController;
 use App\Http\Controllers\Gudang\HabisPakaiController;
 use App\Http\Controllers\Gudang\PerangkatController;
+use App\Http\Controllers\Log\PerangkatHilangController;
 use App\Http\Controllers\Log\StokMutasiController;
 use App\Http\Controllers\Master\KategoriBarangController;
 use App\Http\Controllers\Master\KondisiController;
-use App\Http\Controllers\PerangkatDaerah\PerangkatDaerahController;
 use App\Http\Controllers\Master\PrintLabelController;
+use App\Http\Controllers\PerangkatDaerah\PerangkatDaerahController;
+use App\Http\Controllers\Pic\PicBastController;
 use App\Http\Controllers\Pic\PicController;
 use App\Http\Controllers\Pic\PicInviteController;
 use App\Http\Controllers\Pic\PicPortalController;
-use App\Http\Controllers\Distribusi\PerangkatTerpasangController;
-use App\Http\Controllers\Distribusi\BastController;
-use App\Http\Controllers\Distribusi\BastFileController;
-use App\Http\Controllers\Distribusi\PenarikanController;
-use App\Http\Controllers\Distribusi\HilangController;
-use App\Http\Controllers\Log\PerangkatHilangController;
-use App\Http\Controllers\Distribusi\BastSuratController;
-use App\Http\Controllers\Distribusi\BastPdfController;
-use App\Http\Controllers\Distribusi\BastPerangkatController;
+use App\Http\Controllers\Pic\PublicPicInviteController;
+use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
 
@@ -46,7 +46,13 @@ Route::get('masuk/kisara', [KeycloakController::class, 'redirect'])
 Route::get('pic', [PicPortalController::class, 'index'])
     ->middleware(['auth', 'role:pic'])
     ->name('pic_portal.index');
-//Public end
+Route::get('pic/bast/{bast}/berkas', [PicBastController::class, 'berkas'])
+    ->middleware(['auth', 'permission:bast.view_own'])
+    ->name('pic_portal.bast.berkas');
+Route::get('pic/bast/{bast}/surat', [PicBastController::class, 'surat'])
+    ->middleware(['auth', 'permission:bast.view_own'])
+    ->name('pic_portal.bast.surat');
+// Public end
 
 Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');

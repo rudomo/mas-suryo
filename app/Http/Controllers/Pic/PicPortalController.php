@@ -3,14 +3,15 @@
 namespace App\Http\Controllers\Pic;
 
 use App\Http\Controllers\Controller;
+use App\Models\PerangkatDaerah;
+use App\Services\Pic\PicBastService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Models\PerangkatDaerah;
 
 class PicPortalController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, PicBastService $daftarBast): Response
     {
         $user = $request->user();
 
@@ -28,15 +29,16 @@ class PicPortalController extends Controller
 
         return Inertia::render('pic_portal/Index', [
             'akun' => [
-            'name' => $user->name,
-            'jabatan' => $user->jabatan
+                'name' => $user->name,
+                'jabatan' => $user->jabatan,
             ],
             'pic' => $pic ? [
-        'jabatan' => $pic->jabatan ?: $user->jabatan,
-        'perangkat_daerah_nama' => $pic->perangkatDaerah?->nama,
+                'jabatan' => $pic->jabatan ?: $user->jabatan,
+                'perangkat_daerah_nama' => $pic->perangkatDaerah?->nama,
             ] : null,
             'mismatch' => $mismatch,
             'keycloakPd' => $mismatch ? $user->keycloak_skpd : null,
+            ...$daftarBast->daftar($user, $request),
         ]);
     }
 }

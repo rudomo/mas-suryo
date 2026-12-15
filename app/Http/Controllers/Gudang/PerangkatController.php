@@ -11,6 +11,7 @@ use App\Models\Kondisi;
 use App\Models\RiwayatKondisi;
 use App\Services\Distribusi\DistribusiException;
 use App\Services\Distribusi\HilangService;
+use App\Services\Distribusi\PasangOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ class PerangkatController extends Controller
 
     private const SORTS = ['nama', 'serial', 'lokasi', 'kondisi', 'tahun'];
 
-    public function index(Request $request): Response
+    public function index(Request $request, PasangOptions $pasangOptions): Response
     {
         $perPage = (int) $request->input('per_page', 10);
         if (! in_array($perPage, self::PER_PAGE_OPTIONS, true)) {
@@ -91,6 +92,8 @@ class PerangkatController extends Controller
                     'kondisi_nama' => $barang->kondisi->kondisi,
                     // Only a barang that was never distributed and never lost may be deleted.
                     'can_delete' => ! $barang->distribusi_barangs_exists && ! $barang->hilangs_exists,
+                    // Only a device in kondisi Baik may be installed (a gudang device never has an open stay).
+                    'can_pasang' => $barang->kondisi->kondisi === Kondisi::BAIK,
                 ])->values(),
                 'total' => $paginator->total(),
                 'current_page' => $paginator->currentPage(),
@@ -120,6 +123,15 @@ class PerangkatController extends Controller
                 ->distinct()
                 ->orderBy('lokasi')
                 ->pluck('lokasi'),
+            // For the "Pasang" row action: only the devices on this page, only for people who may create a penyerahan.
+            'pasangOptions' => $request->user()?->can('distribusi.create')
+                ? $pasangOptions->build(
+                    $paginator->getCollection()
+                        ->filter(fn (Barang $barang) => $barang->kondisi->kondisi === Kondisi::BAIK)
+                        ->pluck('id')
+                        ->all(),
+                )
+                : null,
         ]);
     }
 
