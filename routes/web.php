@@ -109,6 +109,9 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::put('perangkat/{barang}', [PerangkatController::class, 'update'])
             ->middleware('permission:barang.update')
             ->name('perangkat.update');
+        Route::post('perangkat/{barang}/kondisi', [PerangkatController::class, 'kondisi'])
+            ->middleware('permission:barang.update')
+            ->name('perangkat.kondisi');
         Route::delete('perangkat/{barang}', [PerangkatController::class, 'destroy'])
             ->middleware('permission:barang.delete')
             ->name('perangkat.destroy');

@@ -59,8 +59,9 @@ class PerangkatRequest extends FormRequest
                 new KodeAsetFormat(),
                 new UniqueKodeAset('barangs', $this->route('barang')?->getKey()),
             ],
-                        'kondisi_id' => [
-            'required',
+            // Only a new device picks its kondisi here; later changes go through the Ubah Kondisi action.
+            'kondisi_id' => $this->route('barang') ? ['exclude'] : [
+                'required',
                 // Hilang is only reachable through the Hilang action, never through this form.
                 Rule::exists('kondisis', 'id')->where(fn ($q) => $q->where('kondisi', '!=', Kondisi::HILANG)),
             ],

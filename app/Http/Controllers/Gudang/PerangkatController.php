@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Gudang;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Distribusi\HilangGudangRequest;
+use App\Http\Requests\Gudang\PerangkatKondisiRequest;
 use App\Http\Requests\Gudang\PerangkatRequest;
 use App\Models\Barang;
 use App\Models\KategoriBarang;
@@ -175,24 +176,55 @@ class PerangkatController extends Controller
             return back();
         }
 
-        DB::transaction(function () use ($request, $barang) {
-            $kondisiSebelum = $barang->kondisi_id;
-
-            $barang->update($request->validated());
-
-            if ($barang->wasChanged('kondisi_id')) {
-                RiwayatKondisi::create([
-                    'barang_id' => $barang->id,
-                    'perangkat_daerah_id' => null,
-                    'user_id' => $request->user()->id,
-                    'kondisi_sebelum_id' => $kondisiSebelum,
-                    'kondisi_sesudah_id' => $barang->kondisi_id,
-                    'tanggal_perubahan' => now(),
-                ]);
-            }
-        });
+        $barang->update($request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Perangkat diperbarui.']);
+
+        return back();
+    }
+
+    /** Mengubah kondisi perangkat di gudang; dicatat di riwayat kondisi bersama catatannya. */
+    public function kondisi(PerangkatKondisiRequest $request, Barang $barang): RedirectResponse
+    {
+        $kondisiBaru = $request->integer('kondisi_id');
+
+        DB::transaction(function () use ($request, $barang, $kondisiBaru) {
+            $barang = Barang::query()->lockForUpdate()->findOrFail($barang->id);
+
+            if (! $barang->isDiGudang()) {
+                throw ValidationException::withMessages([
+                    'kondisi' => 'Perangkat sedang terpasang. Ubah kondisinya dari halaman Perangkat Terpasang.',
+                ]);
+            }
+
+            if ($barang->hilangAktif()->exists()) {
+                throw ValidationException::withMessages([
+                    'kondisi' => 'Perangkat dilaporkan hilang dan terkunci.',
+                ]);
+            }
+
+            if ((int) $barang->kondisi_id === $kondisiBaru) {
+                throw ValidationException::withMessages([
+                    'kondisi' => 'Kondisi baru sama dengan kondisi saat ini.',
+                ]);
+            }
+
+            $kondisiSebelum = $barang->kondisi_id;
+
+            $barang->update(['kondisi_id' => $kondisiBaru]);
+
+            RiwayatKondisi::create([
+                'barang_id' => $barang->id,
+                'perangkat_daerah_id' => null,
+                'user_id' => $request->user()->id,
+                'kondisi_sebelum_id' => $kondisiSebelum,
+                'kondisi_sesudah_id' => $kondisiBaru,
+                'tanggal_perubahan' => now(),
+                'catatan' => $request->validated('catatan'),
+            ]);
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Kondisi perangkat diubah.']);
 
         return back();
     }
