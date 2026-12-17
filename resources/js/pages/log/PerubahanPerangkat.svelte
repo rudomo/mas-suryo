@@ -12,6 +12,7 @@
     import ArrowDown from "@lucide/svelte/icons/arrow-down";
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
     import CalendarIcon from "@lucide/svelte/icons/calendar";
+    import Funnel from "@lucide/svelte/icons/funnel";
     import Search from "@lucide/svelte/icons/search";
     import type { DateRange } from "bits-ui";
     import { untrack } from "svelte";
@@ -132,6 +133,12 @@
     let sortDir = $state<"asc" | "desc">(filters.dir);
     let page = $state(logs.current_page);
     let perPage = $state(logs.per_page);
+    let filtersOpen = $state(
+        filters.jenis !== "" ||
+            filters.lokasi !== "" ||
+            filters.dari !== "" ||
+            filters.sampai !== "",
+    );
     let expandedId = $state<number | null>(null);
 
     const hasRange = $derived(dari !== "" || sampai !== "");
@@ -141,11 +148,11 @@
 
         return `${dari ? fmtDate(dari) : "…"} – ${sampai ? fmtDate(sampai) : "…"}`;
     });
+    const activeFilterCount = $derived(
+        [jenis !== "all", lokasi !== "all", hasRange].filter(Boolean).length,
+    );
     const hasActiveFilters = $derived(
-        search.trim() !== "" ||
-            jenis !== "all" ||
-            lokasi !== "all" ||
-            hasRange,
+        activeFilterCount > 0 || search.trim() !== "",
     );
     const jenisLabel = $derived(
         jenisOptions.find((o) => o.value === jenis)?.label ?? "Semua jenis",
@@ -310,131 +317,160 @@
         </span>
     </div>
 
-    <div
-        class="flex flex-col gap-2.5 rounded-2xl border bg-card p-3.5 shadow-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:p-4"
-    >
-        <div class="relative w-full sm:w-72">
-            <Search
-                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-                type="search"
-                placeholder="Cari perangkat, SN, kode, no. BAST…"
-                class="h-8 pr-9 pl-9 text-xs md:text-xs"
-                bind:value={search}
-                oninput={onSearchInput}
-            />
-            <div class="absolute inset-y-0 right-0.5 flex items-center">
-                <ScanButton
-                    onscan={(scanned) => {
-                        search = scanned;
-                        clearTimeout(searchTimer);
-                        changed();
-                    }}
-                    title="Pindai QR Perangkat"
-                    validate={isValidSerial}
-                    rejectedText="QR terdeteksi, tetapi isinya tidak dapat dipakai untuk mencari."
-                    class="size-7 rounded-lg border-transparent bg-transparent text-muted-foreground shadow-none active:not-aria-[haspopup]:translate-y-0 dark:border-transparent dark:bg-transparent"
+    <div class="rounded-2xl border bg-card p-3.5 shadow-xs sm:p-4">
+        <div class="flex items-center justify-end gap-2.5">
+            <div class="relative max-w-full flex-1 sm:w-96 sm:flex-initial">
+                <Search
+                    class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                 />
+                <Input
+                    type="search"
+                    placeholder="Cari perangkat, SN, kode, no. BAST…"
+                    class="h-8 pr-9 pl-9 text-xs md:text-xs"
+                    bind:value={search}
+                    oninput={onSearchInput}
+                />
+                <div class="absolute inset-y-0 right-0.5 flex items-center">
+                    <ScanButton
+                        onscan={(scanned) => {
+                            search = scanned;
+                            clearTimeout(searchTimer);
+                            changed();
+                        }}
+                        title="Pindai QR Perangkat"
+                        validate={isValidSerial}
+                        rejectedText="QR terdeteksi, tetapi isinya tidak dapat dipakai untuk mencari."
+                        class="size-7 rounded-lg border-transparent bg-transparent text-muted-foreground shadow-none active:not-aria-[haspopup]:translate-y-0 dark:border-transparent dark:bg-transparent"
+                    />
+                </div>
             </div>
+
+            <Button
+                type="button"
+                variant="outline"
+                class="shrink-0 max-sm:px-2.5"
+                aria-label="Filter"
+                aria-expanded={filtersOpen}
+                aria-controls="perubahan-filter-drawer"
+                onclick={() => (filtersOpen = !filtersOpen)}
+            >
+                <Funnel class="size-4" />
+                <span class="hidden sm:inline"> Filter </span>
+
+                {#if activeFilterCount > 0}
+                    <span
+                        class="ml-0.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none font-bold text-primary-foreground"
+                    >
+                        {activeFilterCount}
+                    </span>
+                {/if}
+            </Button>
         </div>
 
-        <Select
-            type="single"
-            value={jenis}
-            onValueChange={(v) => {
-                jenis = v;
-                changed();
-            }}
-        >
-            <SelectTrigger
-                size="sm"
-                class="w-full text-xs font-semibold data-[size=sm]:h-8 data-[size=sm]:rounded-xl sm:w-52"
-                aria-label="Filter jenis perubahan"
+        {#if filtersOpen}
+            <div
+                id="perubahan-filter-drawer"
+                class="mt-3 flex flex-col items-stretch gap-2.5 border-t pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end"
             >
-                {jenisLabel}
-            </SelectTrigger>
-            <SelectContent>
-                <SelectItem value="all" label="Semua jenis" />
-                {#each jenisOptions as option (option.value)}
-                    <SelectItem value={option.value} label={option.label} />
-                {/each}
-            </SelectContent>
-        </Select>
-
-        <Select
-            type="single"
-            value={lokasi}
-            onValueChange={(v) => {
-                lokasi = v;
-                changed();
-            }}
-        >
-            <SelectTrigger
-                size="sm"
-                class="w-full text-xs font-semibold data-[size=sm]:h-8 data-[size=sm]:rounded-xl sm:w-64"
-                aria-label="Filter lokasi"
-            >
-                <span class="truncate">{lokasiLabel}</span>
-            </SelectTrigger>
-            <SelectContent>
-                <SelectItem value="all" label="Semua lokasi" />
-                {#each lokasiOptions as option (option.value)}
-                    <SelectItem value={option.value} label={option.label} />
-                {/each}
-            </SelectContent>
-        </Select>
-
-        <Popover bind:open={rangeOpen}>
-            <PopoverTrigger>
-                {#snippet child({ props })}
-                    <Button
-                        {...props}
-                        type="button"
-                        variant="outline"
-                        aria-label="Filter rentang tanggal perubahan"
-                        class="h-8 w-full justify-start gap-2 rounded-xl text-xs font-semibold sm:w-60"
-                    >
-                        <CalendarIcon class="size-4" />
-                        <span
-                            class={hasRange
-                                ? ""
-                                : "font-normal text-muted-foreground"}
-                        >
-                            {rangeLabel}
-                        </span>
-                    </Button>
-                {/snippet}
-            </PopoverTrigger>
-            <PopoverContent align="end" class="w-auto p-0">
-                <RangeCalendar
-                    bind:value={range}
-                    locale="id-ID"
-                    weekStartsOn={1}
-                    onValueChange={onRangeChange}
-                />
-                <div class="flex justify-end border-t p-2">
-                    <Button
-                        type="button"
+                <Select
+                    type="single"
+                    value={jenis}
+                    onValueChange={(v) => {
+                        jenis = v;
+                        changed();
+                    }}
+                >
+                    <SelectTrigger
                         size="sm"
-                        variant="ghost"
-                        disabled={!hasRange}
-                        onclick={clearRange}
+                        class="w-full text-xs font-semibold data-[size=sm]:h-8 data-[size=sm]:rounded-xl sm:w-52"
+                        aria-label="Filter jenis perubahan"
                     >
-                        Hapus tanggal
-                    </Button>
-                </div>
-            </PopoverContent>
-        </Popover>
+                        {jenisLabel}
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all" label="Semua jenis" />
+                        {#each jenisOptions as option (option.value)}
+                            <SelectItem value={option.value} label={option.label} />
+                        {/each}
+                    </SelectContent>
+                </Select>
 
-        <Button
-            type="button"
-            variant="outline"
-            disabled={!hasActiveFilters}
-            onclick={resetFilters}
-        >
-            Reset
-        </Button>
+                <Select
+                    type="single"
+                    value={lokasi}
+                    onValueChange={(v) => {
+                        lokasi = v;
+                        changed();
+                    }}
+                >
+                    <SelectTrigger
+                        size="sm"
+                        class="w-full text-xs font-semibold data-[size=sm]:h-8 data-[size=sm]:rounded-xl sm:w-64"
+                        aria-label="Filter lokasi"
+                    >
+                        <span class="truncate">{lokasiLabel}</span>
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all" label="Semua lokasi" />
+                        {#each lokasiOptions as option (option.value)}
+                            <SelectItem value={option.value} label={option.label} />
+                        {/each}
+                    </SelectContent>
+                </Select>
+
+                <Popover bind:open={rangeOpen}>
+                    <PopoverTrigger>
+                        {#snippet child({ props })}
+                            <Button
+                                {...props}
+                                type="button"
+                                variant="outline"
+                                aria-label="Filter rentang tanggal perubahan"
+                                class="h-8 w-full justify-start gap-2 rounded-xl text-xs font-semibold sm:w-60"
+                            >
+                                <CalendarIcon class="size-4" />
+                                <span
+                                    class={hasRange
+                                        ? ""
+                                        : "font-normal text-muted-foreground"}
+                                >
+                                    {rangeLabel}
+                                </span>
+                            </Button>
+                        {/snippet}
+                    </PopoverTrigger>
+                    <PopoverContent align="end" class="w-auto p-0">
+                        <RangeCalendar
+                            bind:value={range}
+                            locale="id-ID"
+                            weekStartsOn={1}
+                            onValueChange={onRangeChange}
+                        />
+                        <div class="flex justify-end border-t p-2">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                disabled={!hasRange}
+                                onclick={clearRange}
+                            >
+                                Hapus tanggal
+                            </Button>
+                        </div>
+                    </PopoverContent>
+                </Popover>
+
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="shrink-0"
+                    disabled={!hasActiveFilters}
+                    onclick={resetFilters}
+                >
+                    Reset
+                </Button>
+            </div>
+        {/if}
     </div>
 
     <div
