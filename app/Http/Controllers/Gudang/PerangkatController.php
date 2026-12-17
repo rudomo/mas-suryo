@@ -41,11 +41,16 @@ class PerangkatController extends Controller
         $lokasi = trim((string) $request->input('lokasi', '')) ?: null;
 
         // A lost device lives only in Log > Barang Hilang until it is found again.
-        $hilangId = Kondisi::query()->where('kondisi', Kondisi::HILANG)->value('id');
+        // A lost device lives only in Log > Barang Hilang until it is found again; a Rusak Total device
+        // lives only in Log > Kondisi Perangkat (it can still be restored from there).
+        $tersembunyiIds = Kondisi::query()
+            ->whereIn('kondisi', [Kondisi::HILANG, Kondisi::RUSAK_TOTAL])
+            ->pluck('id')
+            ->all();
 
         $query = Barang::query()
             ->diGudang()
-            ->where('kondisi_id', '!=', $hilangId)
+            ->whereNotIn('kondisi_id', $tersembunyiIds)
             ->with(['kategoriBarang:id,nama,icon', 'kondisi:id,kondisi'])
             ->withExists(['distribusiBarangs', 'hilangs'])
             ->when($kategori, fn ($qb) => $qb->where('kategori_barang_id', $kategori))
@@ -112,13 +117,19 @@ class PerangkatController extends Controller
                 ->nonConsumable()
                 ->orderBy('nama')
                 ->get(['id', 'nama', 'icon']),
+            // For the add and Ubah Kondisi dialogs (the add form must not offer Rusak Total).
             'kondisiOptions' => Kondisi::query()
                 ->where('kondisi', '!=', Kondisi::HILANG)
                 ->orderBy('id')
                 ->get(['id', 'kondisi']),
+            // For the Kondisi filter: only kondisi that can still appear in this list.
+            'kondisiFilterOptions' => Kondisi::query()
+                ->whereNotIn('id', $tersembunyiIds)
+                ->orderBy('id')
+                ->get(['id', 'kondisi']),
             'lokasiOptions' => Barang::query()
                 ->diGudang()
-                ->where('kondisi_id', '!=', $hilangId)
+                ->whereNotIn('kondisi_id', $tersembunyiIds)
                 ->whereNotNull('lokasi')
                 ->where('lokasi', '!=', '')
                 ->distinct()
@@ -224,7 +235,14 @@ class PerangkatController extends Controller
             ]);
         });
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Kondisi perangkat diubah.']);
+        $ke = Kondisi::query()->whereKey($kondisiBaru)->value('kondisi');
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => $ke === Kondisi::RUSAK_TOTAL
+                ? 'Kondisi perangkat diubah. Perangkat Rusak Total hanya tampil di Log Kondisi Perangkat.'
+                : 'Kondisi perangkat diubah.',
+        ]);
 
         return back();
     }

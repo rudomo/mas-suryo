@@ -22,6 +22,7 @@ use App\Http\Controllers\Pic\PicController;
 use App\Http\Controllers\Pic\PicInviteController;
 use App\Http\Controllers\Pic\PicPortalController;
 use App\Http\Controllers\Pic\PublicPicInviteController;
+use App\Http\Controllers\Log\KondisiPerangkatController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -118,6 +119,13 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::post('perangkat/{barang}/hilang', [PerangkatController::class, 'hilang'])
             ->middleware('permission:hilang.record')
             ->name('perangkat.hilang');
+        Route::get('kondisi-perangkat', [KondisiPerangkatController::class, 'index'])
+            ->middleware('permission:riwayat_kondisi.view')
+            ->name('kondisi_perangkat.index');
+        Route::get('kondisi-perangkat/{barang}/riwayat', [KondisiPerangkatController::class, 'riwayat'])
+            ->middleware('permission:riwayat_kondisi.view')
+            ->withTrashed()
+            ->name('kondisi_perangkat.riwayat');
         Route::get('habis-pakai', [HabisPakaiController::class, 'index'])
             ->middleware('permission:habis_pakai.view')
             ->name('habis_pakai.index');

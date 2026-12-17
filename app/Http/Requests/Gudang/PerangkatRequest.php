@@ -62,8 +62,8 @@ class PerangkatRequest extends FormRequest
             // Only a new device picks its kondisi here; later changes go through the Ubah Kondisi action.
             'kondisi_id' => $this->route('barang') ? ['exclude'] : [
                 'required',
-                // Hilang is only reachable through the Hilang action, never through this form.
-                Rule::exists('kondisis', 'id')->where(fn ($q) => $q->where('kondisi', '!=', Kondisi::HILANG)),
+                // Hilang is only reachable through the Hilang action; a new device cannot start as Rusak Total.
+                Rule::exists('kondisis', 'id')->where(fn ($q) => $q->whereNotIn('kondisi', [Kondisi::HILANG, Kondisi::RUSAK_TOTAL])),
             ],
             'tahun' => ['nullable', 'integer', 'between:2000,'.(now()->year + 1)],
             'catatan' => ['nullable', 'string', 'max:1000'],
@@ -87,7 +87,7 @@ class PerangkatRequest extends FormRequest
             'kode.required' => 'Kode barang wajib diisi.',
             'kode.max' => 'Kode barang maksimal 50 karakter.',
             'kondisi_id.required' => 'Kondisi wajib dipilih.',
-            'kondisi_id.exists' => 'Kondisi tidak valid. Kondisi Hilang diatur lewat menu Hilang.',
+            'kondisi_id.exists' => 'Kondisi tidak valid. Perangkat baru tidak dapat langsung berkondisi Rusak Total atau Hilang.',
             'tahun.integer' => 'Tahun harus berupa angka.',
             'tahun.between' => 'Tahun tidak valid.',
             'catatan.max' => 'Catatan maksimal 1000 karakter.',
