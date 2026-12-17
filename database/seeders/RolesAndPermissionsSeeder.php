@@ -28,6 +28,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'master.view', 'master.create', 'master.update', 'master.delete',
 
         'riwayat_kondisi.view',
+        'riwayat_perubahan.view',
 
         'hilang.view', 'hilang.record', 'hilang.update',
 
@@ -44,6 +45,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'kode.print',
         'master.view', 'master.create', 'master.update',
         'riwayat_kondisi.view',
+        'riwayat_perubahan.view',
         'hilang.view', 'hilang.record',
     ];
 

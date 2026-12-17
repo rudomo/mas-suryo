@@ -13,6 +13,7 @@ use App\Http\Controllers\Gudang\HabisPakaiController;
 use App\Http\Controllers\Gudang\PerangkatController;
 use App\Http\Controllers\Log\KondisiPerangkatController;
 use App\Http\Controllers\Log\PerangkatHilangController;
+use App\Http\Controllers\Log\PerubahanPerangkatController;
 use App\Http\Controllers\Log\StokMutasiController;
 use App\Http\Controllers\Master\KategoriBarangController;
 use App\Http\Controllers\Master\KondisiController;
@@ -228,6 +229,9 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
             ->middleware('permission:riwayat_kondisi.view')
             ->withTrashed()
             ->name('kondisi_perangkat.riwayat');
+        Route::get('perubahan-perangkat', [PerubahanPerangkatController::class, 'index'])
+            ->middleware('permission:riwayat_perubahan.view')
+            ->name('perubahan_perangkat.index');
         Route::get('perangkat-hilang', [PerangkatHilangController::class, 'index'])
             ->middleware('permission:hilang.view')
             ->name('perangkat_hilang.index');
