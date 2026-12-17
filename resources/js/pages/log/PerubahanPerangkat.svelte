@@ -8,15 +8,25 @@
 
 <script lang="ts">
     import { Link, router } from "@inertiajs/svelte";
+    import { parseDate } from "@internationalized/date";
     import ArrowDown from "@lucide/svelte/icons/arrow-down";
     import ArrowUp from "@lucide/svelte/icons/arrow-up";
+    import CalendarIcon from "@lucide/svelte/icons/calendar";
     import Search from "@lucide/svelte/icons/search";
+    import type { DateRange } from "bits-ui";
     import { untrack } from "svelte";
     import AppHead from "@/components/AppHead.svelte";
+    import CategoryIcon from "@/components/CategoryIcon.svelte";
     import DataPagination from "@/components/DataPagination.svelte";
     import ScanButton from "@/components/ScanButton.svelte";
     import { Button } from "@/components/ui/button";
     import { Input } from "@/components/ui/input";
+    import {
+        Popover,
+        PopoverContent,
+        PopoverTrigger,
+    } from "@/components/ui/popover";
+    import { RangeCalendar } from "@/components/ui/range-calendar";
     import {
         Select,
         SelectContent,
@@ -48,6 +58,7 @@
         kode: string;
         serial: string | null;
         kategori_nama: string | null;
+        kategori_icon: string | null;
         dihapus: boolean;
         lokasi: string;
         lokasi_nama: string | null;
@@ -85,6 +96,11 @@
         lokasiOptions: Option[];
     } = $props();
 
+    const dateFormat = new Intl.DateTimeFormat("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+    });
     const dateTimeFormat = new Intl.DateTimeFormat("id-ID", {
         day: "numeric",
         month: "short",
@@ -92,6 +108,12 @@
         hour: "2-digit",
         minute: "2-digit",
     });
+
+    function fmtDate(iso: string) {
+        const [y, m, d] = iso.split("-").map(Number);
+
+        return dateFormat.format(new Date(y, m - 1, d));
+    }
 
     // "2026-12-17 14:30:00" (app timezone, no offset) -> readable local text.
     const fmtDateTime = (value: string) =>
@@ -102,17 +124,28 @@
     let lokasi = $state(filters.lokasi || "all");
     let dari = $state(filters.dari);
     let sampai = $state(filters.sampai);
+    let range = $state<DateRange>({
+        start: filters.dari ? parseDate(filters.dari) : undefined,
+        end: filters.sampai ? parseDate(filters.sampai) : undefined,
+    });
+    let rangeOpen = $state(false);
     let sortDir = $state<"asc" | "desc">(filters.dir);
     let page = $state(logs.current_page);
     let perPage = $state(logs.per_page);
     let expandedId = $state<number | null>(null);
 
+    const hasRange = $derived(dari !== "" || sampai !== "");
+    const rangeLabel = $derived.by(() => {
+        if (!hasRange) return "Semua tanggal";
+        if (dari !== "" && dari === sampai) return fmtDate(dari);
+
+        return `${dari ? fmtDate(dari) : "…"} – ${sampai ? fmtDate(sampai) : "…"}`;
+    });
     const hasActiveFilters = $derived(
         search.trim() !== "" ||
             jenis !== "all" ||
             lokasi !== "all" ||
-            dari !== "" ||
-            sampai !== "",
+            hasRange,
     );
     const jenisLabel = $derived(
         jenisOptions.find((o) => o.value === jenis)?.label ?? "Semua jenis",
@@ -169,6 +202,24 @@
         searchTimer = setTimeout(changed, 300);
     }
 
+    function onRangeChange(value: DateRange) {
+        // The first click only sets the start; apply once both ends are chosen.
+        if (value.start && value.end) {
+            dari = value.start.toString();
+            sampai = value.end.toString();
+            rangeOpen = false;
+            changed();
+        }
+    }
+
+    function clearRange() {
+        range = { start: undefined, end: undefined };
+        dari = "";
+        sampai = "";
+        rangeOpen = false;
+        changed();
+    }
+
     function toggleSort() {
         sortDir = sortDir === "asc" ? "desc" : "asc";
         changed();
@@ -179,6 +230,7 @@
         search = "";
         jenis = "all";
         lokasi = "all";
+        range = { start: undefined, end: undefined };
         dari = "";
         sampai = "";
         changed();
@@ -206,6 +258,14 @@
     {/if}
 {/snippet}
 
+{#snippet dihapusBadge()}
+    <span
+        class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-muted-foreground"
+    >
+        Dihapus
+    </span>
+{/snippet}
+
 {#snippet rincian(row: Row)}
     <ul class="space-y-1 text-xs [overflow-wrap:anywhere]">
         {#each row.rincian as item (item.label)}
@@ -219,6 +279,9 @@
             </li>
         {/each}
     </ul>
+    {#if row.oleh}
+        <div class="mt-1 text-xs text-muted-foreground">oleh {row.oleh}</div>
+    {/if}
     {#if row.catatan}
         <p class="mt-1.5 text-xs whitespace-pre-line [overflow-wrap:anywhere]">
             <span class="text-muted-foreground">Alasan:</span>
@@ -322,20 +385,47 @@
             </SelectContent>
         </Select>
 
-        <Input
-            type="date"
-            aria-label="Dari tanggal"
-            class="h-8 w-full text-xs sm:w-36 md:text-xs"
-            bind:value={dari}
-            onchange={changed}
-        />
-        <Input
-            type="date"
-            aria-label="Sampai tanggal"
-            class="h-8 w-full text-xs sm:w-36 md:text-xs"
-            bind:value={sampai}
-            onchange={changed}
-        />
+        <Popover bind:open={rangeOpen}>
+            <PopoverTrigger>
+                {#snippet child({ props })}
+                    <Button
+                        {...props}
+                        type="button"
+                        variant="outline"
+                        aria-label="Filter rentang tanggal perubahan"
+                        class="h-8 w-full justify-start gap-2 rounded-xl text-xs font-semibold sm:w-60"
+                    >
+                        <CalendarIcon class="size-4" />
+                        <span
+                            class={hasRange
+                                ? ""
+                                : "font-normal text-muted-foreground"}
+                        >
+                            {rangeLabel}
+                        </span>
+                    </Button>
+                {/snippet}
+            </PopoverTrigger>
+            <PopoverContent align="end" class="w-auto p-0">
+                <RangeCalendar
+                    bind:value={range}
+                    locale="id-ID"
+                    weekStartsOn={1}
+                    onValueChange={onRangeChange}
+                />
+                <div class="flex justify-end border-t p-2">
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={!hasRange}
+                        onclick={clearRange}
+                    >
+                        Hapus tanggal
+                    </Button>
+                </div>
+            </PopoverContent>
+        </Popover>
 
         <Button
             type="button"
@@ -353,13 +443,25 @@
         <Table class="table-fixed">
             <TableHeader>
                 <TableRow>
-                    <TableHead class="w-[13%] px-3 whitespace-normal">
+                    <TableHead class="w-[22%] px-3 whitespace-normal">
+                        Perangkat
+                    </TableHead>
+                    <TableHead class="w-[18%] px-3 whitespace-normal">
+                        Serial / Kode
+                    </TableHead>
+                    <TableHead class="w-[15%] px-3 whitespace-normal">
+                        Lokasi / BAST
+                    </TableHead>
+                    <TableHead class="w-[15%] px-3 whitespace-normal">
+                        Jenis
+                    </TableHead>
+                    <TableHead class="w-[30%] px-3 whitespace-normal">
                         <button
                             type="button"
                             class="inline-flex items-center gap-1 uppercase"
                             onclick={toggleSort}
                         >
-                            Waktu
+                            Perubahan
                             {#if sortDir === "asc"}
                                 <ArrowUp class="size-3.5" />
                             {:else}
@@ -367,57 +469,64 @@
                             {/if}
                         </button>
                     </TableHead>
-                    <TableHead class="w-[22%] px-3 whitespace-normal">
-                        Perangkat
-                    </TableHead>
-                    <TableHead class="w-[18%] px-3 whitespace-normal">
-                        Lokasi / BAST
-                    </TableHead>
-                    <TableHead class="w-[13%] px-3 whitespace-normal">
-                        Jenis
-                    </TableHead>
-                    <TableHead class="w-[34%] px-3 whitespace-normal">
-                        Perubahan
-                    </TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
                 {#each logs.data as row (row.id)}
                     <TableRow>
-                        <TableCell class="px-3 text-xs whitespace-normal">
-                            {fmtDateTime(row.waktu)}
-                            <div class="text-muted-foreground">
-                                oleh {row.oleh ?? "-"}
+                        <TableCell class="px-3 whitespace-normal">
+                            <div class="flex items-center gap-3">
+                                <CategoryIcon
+                                    icon={row.kategori_icon}
+                                    tipe="non_consumable"
+                                />
+                                <div class="min-w-0">
+                                    <div
+                                        class="leading-snug font-semibold [overflow-wrap:anywhere]"
+                                    >
+                                        {row.barang_nama}
+                                    </div>
+                                    <div class="text-xs text-muted-foreground">
+                                        {row.kategori_nama ?? "-"}
+                                    </div>
+                                </div>
+                            </div>
+                        </TableCell>
+                        <TableCell class="px-3 whitespace-normal">
+                            <div
+                                class="font-mono text-xs font-semibold [overflow-wrap:anywhere]"
+                            >
+                                SN: {row.serial ?? "-"}
+                            </div>
+                            <div
+                                class="font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]"
+                            >
+                                Kode: {row.kode}
                             </div>
                         </TableCell>
                         <TableCell
                             class="px-3 whitespace-normal [overflow-wrap:anywhere]"
                         >
-                            <div class="font-semibold">{row.barang_nama}</div>
-                            <div class="text-xs text-muted-foreground">
-                                {row.kategori_nama ?? "-"}
-                                {#if row.dihapus}· Dihapus{/if}
-                            </div>
-                            <div class="font-mono text-[11px]">
-                                SN: {row.serial ?? "-"}<br />
-                                Kode: {row.kode}
-                            </div>
-                        </TableCell>
-                        <TableCell
-                            class="px-3 text-xs whitespace-normal [overflow-wrap:anywhere]"
-                        >
                             <div
-                                class="font-medium"
+                                class="truncate font-medium"
                                 title={row.lokasi_nama ?? row.lokasi}
                             >
                                 {row.lokasi}
                             </div>
-                            {@render bastLink(row)}
+                            <div class="text-xs">{@render bastLink(row)}</div>
                         </TableCell>
                         <TableCell class="px-3 whitespace-normal">
-                            {@render jenisBadge(row)}
+                            <div class="flex flex-col items-start gap-1">
+                                {@render jenisBadge(row)}
+                                {#if row.dihapus}
+                                    {@render dihapusBadge()}
+                                {/if}
+                            </div>
                         </TableCell>
                         <TableCell class="px-3 whitespace-normal">
+                            <div class="mb-1 text-xs text-muted-foreground">
+                                {fmtDateTime(row.waktu)}
+                            </div>
                             {@render rincian(row)}
                         </TableCell>
                     </TableRow>
@@ -445,36 +554,51 @@
                     onclick={() =>
                         (expandedId = expandedId === row.id ? null : row.id)}
                 >
-                    <p class="text-sm font-semibold [overflow-wrap:anywhere]">
+                    <p
+                        class="text-sm leading-snug font-semibold [overflow-wrap:anywhere]"
+                    >
                         {row.barang_nama}
                     </p>
                     <p class="text-xs text-muted-foreground">
-                        {fmtDateTime(row.waktu)} · {row.lokasi}
+                        {row.kategori_nama ?? "-"}
                     </p>
-                    <div class="mt-2">{@render jenisBadge(row)}</div>
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                        {@render jenisBadge(row)}
+                        {#if row.dihapus}
+                            {@render dihapusBadge()}
+                        {/if}
+                    </div>
                 </button>
 
                 {#if expandedId === row.id}
                     <dl class="mt-3 grid gap-2.5 border-t pt-3 text-xs">
-                        <div>
-                            <dt class="text-muted-foreground">Serial / Kode</dt>
-                            <dd class="font-mono break-all">
-                                {row.serial ?? "-"} / {row.kode}
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">Serial Number</dt>
+                            <dd class="font-mono font-medium break-all">
+                                {row.serial ?? "-"}
                             </dd>
                         </div>
-                        <div>
-                            <dt class="text-muted-foreground">BAST</dt>
-                            <dd class="[overflow-wrap:anywhere]">
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">Kode Barang</dt>
+                            <dd class="font-mono font-medium break-all">
+                                {row.kode}
+                            </dd>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <dt class="text-muted-foreground">Lokasi / BAST</dt>
+                            <dd class="font-medium [overflow-wrap:anywhere]">
+                                {row.lokasi_nama ?? row.lokasi}<br />
                                 {@render bastLink(row)}
                             </dd>
                         </div>
-                        <div>
-                            <dt class="text-muted-foreground">Oleh</dt>
-                            <dd>{row.oleh ?? "-"}</dd>
-                        </div>
-                        <div>
+                        <div class="flex flex-col gap-1">
                             <dt class="text-muted-foreground">Perubahan</dt>
-                            <dd>{@render rincian(row)}</dd>
+                            <dd>
+                                <div class="mb-1 text-muted-foreground">
+                                    {fmtDateTime(row.waktu)}
+                                </div>
+                                {@render rincian(row)}
+                            </dd>
                         </div>
                     </dl>
                 {/if}
