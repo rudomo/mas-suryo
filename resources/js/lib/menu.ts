@@ -23,6 +23,7 @@ import { index as picInviteIndex } from "@/routes/perangkat_daerah/pic_invite";
 import { index as terpasangIndex } from "@/routes/distribusi/terpasang";
 import { index as bastIndex } from "@/routes/distribusi/bast";
 import { index as perangkatHilangIndex } from "@/routes/log/perangkat_hilang";
+import { index as kondisiPerangkatIndex } from "@/routes/log/kondisi_perangkat";
 
 /**
  * Sidebar structure. A group is hidden automatically when none of its items
@@ -60,7 +61,7 @@ export const navigation: NavEntry[] = [
         title: "Log",
         icon: History,
         items: [
-            // { title: "Log Kondisi Perangkat", href: ..., permission: "riwayat_kondisi.view" },
+            { title: "Kondisi Perangkat", href: kondisiPerangkatIndex(), permission: "riwayat_kondisi.view" },
            { title: "Habis Pakai", href: stokMutasiIndex(), permission: "habis_pakai.view" },
            { title: "Barang Hilang", href: perangkatHilangIndex(), icon: PackageX, permission: "hilang.view" },
         ],

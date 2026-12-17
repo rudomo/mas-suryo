@@ -100,6 +100,7 @@
         filters,
         kategoriOptions,
         kondisiOptions,
+        kondisiFilterOptions,
         lokasiOptions,
         pasangOptions = null,
     }: {
@@ -119,6 +120,7 @@
         };
         kategoriOptions: KategoriOption[];
         kondisiOptions: KondisiOption[];
+        kondisiFilterOptions: KondisiOption[];
         lokasiOptions: string[];
         pasangOptions?: PasangOptions | null;
     } = $props();
@@ -234,7 +236,7 @@
     const kondisiLabel = $derived(
         kondisiFilter === "all"
             ? "Semua kondisi"
-            : (kondisiOptions.find((o) => String(o.id) === kondisiFilter)
+            : (kondisiFilterOptions.find((o) => String(o.id) === kondisiFilter)
                   ?.kondisi ?? "Semua kondisi"),
     );
     const lokasiLabel = $derived(
@@ -518,7 +520,7 @@
                     </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="all" label="Semua kondisi" />
-                        {#each kondisiOptions as option (option.id)}
+                        {#each kondisiFilterOptions as option (option.id)}
                             <SelectItem
                                 value={String(option.id)}
                                 label={option.kondisi}
@@ -830,7 +832,7 @@
                                         {formKondisiLabel}
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {#each kondisiOptions as option (option.id)}
+                                        {#each kondisiOptions.filter((o) => o.kondisi !== "Rusak Total") as option (option.id)}
                                             <SelectItem
                                                 value={String(option.id)}
                                                 label={option.kondisi}
