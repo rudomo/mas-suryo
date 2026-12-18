@@ -54,6 +54,10 @@ class PerangkatTerpasangController extends Controller
         $surat = $suratId
             ? Bast::query()->where('tipe', \App\Enums\TipeBast::Kehilangan->value)->find($suratId)
             : null;
+        // Narrows the list to one installed device (the shortcut on the BAST detail page).
+        $stayDipilih = ($stayId = $request->integer('stay'))
+            ? DistribusiBarang::query()->aktif()->with('barang:id,nama,kode')->find($stayId)
+            : null;
 
         $query = DistribusiBarang::query()
             ->aktif()
@@ -77,6 +81,7 @@ class PerangkatTerpasangController extends Controller
                 'distribusi_barangs.id',
                 BarangHilang::query()->where('bast_id', $surat->id)->where('aktif', 1)->select('distribusi_barang_id'),
             ))
+            ->when($stayDipilih, fn ($qb) => $qb->where('distribusi_barangs.id', $stayDipilih->id))
             ->when($kategori, fn ($qb) => $qb->whereHas(
                 'barang',
                 fn ($b) => $b->where('kategori_barang_id', $kategori),
@@ -224,6 +229,7 @@ class PerangkatTerpasangController extends Controller
                 'pd' => $pd ? (string) $pd : '',
                 'bast' => $bastId ? (string) $bastId : '',
                 'surat' => $surat ? (string) $surat->id : '',
+                'stay' => $stayDipilih ? (string) $stayDipilih->id : '',
                 'sort' => $sort,
                 'dir' => $dir,
             ],
@@ -233,6 +239,10 @@ class PerangkatTerpasangController extends Controller
                 : null,
             // Same for a kehilangan letter; nomor_bast is null while the letter has no number yet.
             'suratInfo' => $surat ? ['id' => $surat->id, 'nomor_bast' => $surat->nomorTampil()] : null,
+            // Same for one device: shown as a chip with "Tampilkan semua".
+            'stayInfo' => $stayDipilih
+                ? ['id' => $stayDipilih->id, 'nama' => $stayDipilih->barang->nama, 'kode' => $stayDipilih->barang->kode]
+                : null,
             'kategoriOptions' => KategoriBarang::query()
                 ->nonConsumable()
                 ->orderBy('nama')

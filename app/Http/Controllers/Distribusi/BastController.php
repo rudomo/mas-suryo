@@ -446,6 +446,8 @@ class BastController extends Controller
                     return [
                         'id' => $s->id,
                         'barang_id' => $s->barang_id,
+                        // Still installed: the page links to it in Perangkat Terpasang.
+                        'bisa_lihat_terpasang' => $s->isAktif(),
                         'nama' => $s->barang?->nama ?? '-',
                         'kategori_nama' => $s->barang?->kategoriBarang?->nama,
                         'kategori_icon' => $s->barang?->kategoriBarang?->icon,
