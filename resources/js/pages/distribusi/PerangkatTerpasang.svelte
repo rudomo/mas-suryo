@@ -130,6 +130,7 @@
         pasangOptions = null,
         bastInfo = null,
         suratInfo = null,
+        stayInfo = null,
     }: {
         stays: {
             data: Stay[];
@@ -144,6 +145,7 @@
             pd: string;
             bast: string;
             surat: string;
+            stay: string;
             sort: SortKey;
             dir: "asc" | "desc";
         };
@@ -154,6 +156,8 @@
         bastInfo?: { id: number; nomor_bast: string } | null;
         /** nomor_bast is null while the letter has no number yet. */
         suratInfo?: { id: number; nomor_bast: string | null } | null;
+        /** Set when the list shows one installed device only. */
+        stayInfo?: { id: number; nama: string; kode: string } | null;
     } = $props();
 
     const canPasang = $derived(
@@ -211,9 +215,10 @@
         if (kategoriFilter !== "all") params.kategori = kategoriFilter;
         if (kondisiFilter !== "all") params.kondisi = kondisiFilter;
         if (pdFilter !== "all") params.pd = pdFilter;
-        // Keep the narrowing to one BAST or kehilangan letter while searching, sorting or paging.
+        // Keep the narrowing to one BAST, kehilangan letter or device while searching, sorting or paging.
         if (filters.bast !== "") params.bast = filters.bast;
         if (filters.surat !== "") params.surat = filters.surat;
+        if (filters.stay !== "") params.stay = filters.stay;
         if (sortKey !== "nama" || sortDir !== "asc") {
             params.sort = sortKey;
             params.dir = sortDir;
@@ -527,6 +532,25 @@
                 <span class="text-muted-foreground">
                     · hanya yang masih terpasang.
                 </span>
+            </p>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onclick={() => router.get(index().url)}
+            >
+                Tampilkan semua
+            </Button>
+        </div>
+    {/if}
+    {#if stayInfo}
+        <div
+            class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-4 py-3 text-sm shadow-xs"
+        >
+            <p class="min-w-0">
+                Hanya perangkat
+                <span class="font-semibold">{stayInfo.nama}</span>
+                <span class="font-mono break-all">· {stayInfo.kode}</span>
             </p>
             <Button
                 type="button"

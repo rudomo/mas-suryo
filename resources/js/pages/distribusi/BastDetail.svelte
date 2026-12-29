@@ -16,8 +16,9 @@
 </script>
 
 <script lang="ts">
-    import { Link } from "@inertiajs/svelte";
+    import { Link, router } from "@inertiajs/svelte";
     import MapPin from "@lucide/svelte/icons/map-pin";
+    import Package from "@lucide/svelte/icons/package";
     import Plus from "@lucide/svelte/icons/plus";
     import Trash2 from "@lucide/svelte/icons/trash-2";
     import AppHead from "@/components/AppHead.svelte";
@@ -41,6 +42,7 @@
     } from "@/components/ui/table";
     import { can } from "@/lib/can";
     import { show } from "@/routes/distribusi/bast";
+    import { index as terpasangIndex } from "@/routes/distribusi/terpasang";
 
     type Pihak = {
         nama: string;
@@ -77,6 +79,8 @@
     type Perangkat = {
         id: number;
         barang_id: number;
+        /** Penyerahan/penarikan rows: the device is still installed (stay is open). */
+        bisa_lihat_terpasang?: boolean;
         nama: string;
         kategori_nama: string | null;
         kategori_icon: string | null;
@@ -181,6 +185,17 @@
     const tampilHapusItem = $derived(
         can("bast.delete_draft") && bast.bisa_hapus_item,
     );
+    // Shortcut to the device in Perangkat Terpasang (where it can be reported missing).
+    const tampilLihatTerpasang = $derived(
+        !kehilangan &&
+            can("distribusi.view") &&
+            bast.perangkat.some((p) => p.bisa_lihat_terpasang),
+    );
+    const tampilAksi = $derived(tampilHapusItem || tampilLihatTerpasang);
+
+    function lihatDiTerpasang(row: Perangkat) {
+        router.visit(terpasangIndex({ query: { stay: row.id } }).url);
+    }
     /* ---------- helpers ---------- */
     const dateFormat = new Intl.DateTimeFormat("id-ID", {
         dateStyle: "medium",
@@ -493,8 +508,8 @@
                             <TableHead>Lokasi Instalasi</TableHead>
                             <TableHead>Catatan</TableHead>
                         {/if}
-                        {#if tampilHapusItem}
-                            <TableHead class="w-16 text-right">
+                        {#if tampilAksi}
+                            <TableHead class="w-24 text-right">
                                 <span class="sr-only">Aksi</span>
                             </TableHead>
                         {/if}
@@ -578,29 +593,46 @@
                                     {row.catatan || "-"}
                                 </TableCell>
                             {/if}
-                            {#if tampilHapusItem}
+                            {#if tampilAksi}
                                 <TableCell class="text-right">
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        class="text-destructive hover:text-destructive"
-                                        aria-label="Hapus {row.nama} dari BAST"
-                                        title="Hapus dari BAST"
-                                        onclick={() => {
-                                            hapusItemTarget = row;
-                                            hapusItemOpen = true;
-                                        }}
-                                    >
-                                        <Trash2 />
-                                    </Button>
+                                    <div class="flex justify-end gap-1">
+                                        {#if tampilLihatTerpasang && row.bisa_lihat_terpasang}
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                aria-label="Lihat {row.nama} di Perangkat Terpasang"
+                                                title="Lihat di Perangkat Terpasang"
+                                                onclick={() =>
+                                                    lihatDiTerpasang(row)}
+                                            >
+                                                <Package />
+                                            </Button>
+                                        {/if}
+                                        {#if tampilHapusItem}
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                class="text-destructive hover:text-destructive"
+                                                aria-label="Hapus {row.nama} dari BAST"
+                                                title="Hapus dari BAST"
+                                                onclick={() => {
+                                                    hapusItemTarget = row;
+                                                    hapusItemOpen = true;
+                                                }}
+                                            >
+                                                <Trash2 />
+                                            </Button>
+                                        {/if}
+                                    </div>
                                 </TableCell>
                             {/if}
                         </TableRow>
                     {:else}
                         <TableRow>
                             <TableCell
-                                colspan={tampilHapusItem ? 6 : 5}
+                                colspan={tampilAksi ? 6 : 5}
                                 class="py-10 text-center text-muted-foreground"
                             >
                                 {kehilangan
@@ -700,19 +732,33 @@
                             {/if}
                         {/if}
                     </dl>
-                    {#if tampilHapusItem}
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="mt-3 text-destructive hover:text-destructive"
-                            onclick={() => {
-                                hapusItemTarget = row;
-                                hapusItemOpen = true;
-                            }}
-                        >
-                            <Trash2 />
-                            Hapus dari BAST
-                        </Button>
+                    {#if tampilAksi}
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            {#if tampilLihatTerpasang && row.bisa_lihat_terpasang}
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onclick={() => lihatDiTerpasang(row)}
+                                >
+                                    <Package />
+                                    Lihat Perangkat
+                                </Button>
+                            {/if}
+                            {#if tampilHapusItem}
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    class="text-destructive hover:text-destructive"
+                                    onclick={() => {
+                                        hapusItemTarget = row;
+                                        hapusItemOpen = true;
+                                    }}
+                                >
+                                    <Trash2 />
+                                    Hapus dari BAST
+                                </Button>
+                            {/if}
+                        </div>
                     {/if}
                 </div>
             {:else}
