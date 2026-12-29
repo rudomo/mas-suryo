@@ -101,7 +101,6 @@ class BastFileService
                 ]);
 
                 if ($selesai) {
-                    $this->kehilangan->tutup($bast);
                     $bast->forceFill(['closed_at' => now(), 'closed_by' => $oleh->id]);
                 }
 

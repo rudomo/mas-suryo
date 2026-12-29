@@ -1,5 +1,13 @@
 <?php
 
+use App\Models\Barang;
+use App\Models\Bast;
+use App\Models\DistribusiBarang;
+use App\Models\KategoriBarang;
+use App\Models\Kondisi;
+use App\Models\PerangkatDaerah;
+use App\Models\Pic;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +52,48 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+function kondisi(string $nama): Kondisi
 {
-    // ..
+    return Kondisi::query()->firstOrCreate(['kondisi' => $nama]);
+}
+
+function perangkat(array $atribut = []): Barang
+{
+    $kategori = KategoriBarang::query()->firstOrCreate(['nama' => 'Router'], ['tipe' => 'non_consumable']);
+
+    return Barang::query()->create([
+        'kategori_barang_id' => $kategori->id,
+        'nama' => 'Router Uji',
+        'kode' => 'KODE-001',
+        'serial' => 'SN-ABC',
+        'kondisi_id' => kondisi(Kondisi::BAIK)->id,
+        ...$atribut,
+    ]);
+}
+
+/** Puts the device at a perangkat daerah through a draft penyerahan BAST. */
+function pasang(Barang $barang, User $petugas): DistribusiBarang
+{
+    $pd = PerangkatDaerah::query()->create(['nama' => 'Dinas Uji']);
+    $pic = Pic::query()->create(['perangkat_daerah_id' => $pd->id, 'user_id' => User::factory()->create()->id]);
+    $bast = Bast::query()->create([
+        'tipe' => 'penyerahan',
+        'nomor_bast' => 'BAST/1',
+        'perangkat_daerah_id' => $pd->id,
+        'pic_id' => $pic->id,
+        'user_id' => $petugas->id,
+        'tanggal' => '2026-12-12',
+    ]);
+
+    $barang->update(['perangkat_daerah_id' => $pd->id]);
+
+    return DistribusiBarang::query()->create([
+        'barang_id' => $barang->id,
+        'perangkat_daerah_id' => $pd->id,
+        'bast_serah_id' => $bast->id,
+        'tanggal_serah' => '2026-12-12',
+        'lokasi_penempatan' => 'Ruang server',
+        'kondisi_serah_id' => $barang->kondisi_id,
+        'aktif' => 1,
+    ]);
 }

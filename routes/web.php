@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\KeycloakController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Distribusi\BastController;
 use App\Http\Controllers\Distribusi\BastFileController;
 use App\Http\Controllers\Distribusi\BastPdfController;
@@ -58,7 +59,7 @@ Route::get('pic/bast/{bast}/surat', [PicBastController::class, 'surat'])
 // Public end
 
 Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('scan/lookup', ScanLookupController::class)
         ->middleware('permission:barang.view|habis_pakai.view')
