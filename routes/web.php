@@ -24,6 +24,7 @@ use App\Http\Controllers\Pic\PicController;
 use App\Http\Controllers\Pic\PicInviteController;
 use App\Http\Controllers\Pic\PicPortalController;
 use App\Http\Controllers\Pic\PublicPicInviteController;
+use App\Http\Controllers\ScanLookupController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -58,6 +59,10 @@ Route::get('pic/bast/{bast}/surat', [PicBastController::class, 'surat'])
 
 Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+
+    Route::get('scan/lookup', ScanLookupController::class)
+        ->middleware('permission:barang.view|habis_pakai.view')
+        ->name('scan.lookup');
 
     Route::prefix('master')->name('master.')->group(function () {
         Route::get('kategori', [KategoriBarangController::class, 'index'])

@@ -1,8 +1,10 @@
 <script lang="ts">
     import Breadcrumbs from "@/components/Breadcrumbs.svelte";
+    import ScanLookupButton from "@/components/ScanLookupButton.svelte";
     import ThemeToggle from "@/components/ThemeToggle.svelte";
     import UserMenu from "@/components/UserMenu.svelte";
     import { SidebarTrigger } from "@/components/ui/sidebar";
+    import { can } from "@/lib/can";
     import type { BreadcrumbItem } from "@/types";
 
     let {
@@ -23,6 +25,9 @@
     </div>
 
     <div class="ml-auto flex items-center gap-2.5">
+        {#if can("barang.view") || can("habis_pakai.view")}
+            <ScanLookupButton />
+        {/if}
         <ThemeToggle />
         <UserMenu />
     </div>
