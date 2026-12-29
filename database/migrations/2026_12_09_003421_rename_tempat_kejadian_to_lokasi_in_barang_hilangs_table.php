@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class () extends Migration {
+return new class extends Migration
+{
     /**
      * Tempat kejadian tidak lagi diketik. Kolom ini sekarang berisi SALINAN lokasi perangkat saat
      * kehilangan dicatat (PD: Lokasi Instalasi stay; gudang: lokasi perangkat), jadi tetap benar

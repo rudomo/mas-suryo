@@ -4,11 +4,11 @@ namespace App\Models;
 
 use App\Enums\StatusBast;
 use App\Enums\TipeBast;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
-use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Header dokumen BAST. Baris barangnya adalah DistribusiBarang:
@@ -27,6 +27,7 @@ class Bast extends Model
 {
     /** Kolom berkas: satu-satunya yang boleh berubah pada BAST yang sudah selesai. */
     public const KOLOM_BERKAS = ['file_path', 'file_nama', 'file_mime', 'file_ukuran'];
+
     /**
      * Kadaluarsa, dua cabang (satu ekspresi dalam kurung, aman dipakai dengan NOT atau AND):
      * - Penyerahan yang sudah selesai dan semua perangkatnya sudah ditarik atau dilaporkan hilang
@@ -44,12 +45,12 @@ class Bast extends Model
         .'AND NOT EXISTS (SELECT 1 FROM barang_hilangs h2 WHERE h2.bast_id = basts.id AND h2.aktif = 1)))';
 
     protected $fillable = [
-     'tipe', 'nomor_bast', 'nomor_urut', 'nomor_sementara', 'perangkat_daerah_id', 'pic_id', 'user_id',
-     'tanggal', 'tempat', 'file_path', 'catatan',
-     'pihak_satu_nama', 'pihak_satu_nip', 'pihak_satu_jabatan',
-     'pihak_dua_nama', 'pihak_dua_nip', 'pihak_dua_jabatan',
-     'perangkat_daerah_nama',
-     'file_nama', 'file_mime', 'file_ukuran',
+        'tipe', 'nomor_bast', 'nomor_sementara', 'perangkat_daerah_id', 'pic_id', 'user_id',
+        'tanggal', 'tempat', 'file_path', 'catatan',
+        'pihak_satu_nama', 'pihak_satu_nip', 'pihak_satu_jabatan',
+        'pihak_dua_nama', 'pihak_dua_nip', 'pihak_dua_jabatan',
+        'perangkat_daerah_nama',
+        'file_nama', 'file_mime', 'file_ukuran',
     ];
 
     protected function casts(): array
@@ -57,7 +58,6 @@ class Bast extends Model
         return [
             'tipe' => TipeBast::class,
             'tanggal' => 'date',
-            'nomor_urut' => 'integer',
             'nomor_sementara' => 'boolean',
             'file_ukuran' => 'integer',
             'closed_at' => 'datetime',
@@ -158,6 +158,7 @@ class Bast extends Model
             default => $this->distribusiSerah(),
         };
     }
+
     /** Nomor untuk ditampilkan; null selama surat kehilangan belum bernomor (penanda sementara tidak pernah ditampilkan). */
     public function nomorTampil(): ?string
     {
@@ -173,6 +174,7 @@ class Bast extends Model
 
         return 'BAST '.$this->nomor_bast;
     }
+
     /** Selesai dan kadaluarsa (lihat SQL_KADALUARSA). */
     public function scopeKadaluarsa(Builder $query): Builder
     {
@@ -275,6 +277,7 @@ class Bast extends Model
 
         return static::query()->whereKey($this->getKey())->kadaluarsa()->exists();
     }
+
     /**
      * Semua perangkat surat kehilangan ini sudah ditemukan kembali (tidak ada baris hilang yang
      * masih aktif). Memakai relasi hilangs bila sudah dimuat, jika tidak 1 query.

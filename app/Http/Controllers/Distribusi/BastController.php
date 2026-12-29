@@ -6,8 +6,8 @@ use App\Enums\StatusBast;
 use App\Enums\TipeBast;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Distribusi\BastUpdateRequest;
-use App\Models\Bast;
 use App\Models\BarangHilang;
+use App\Models\Bast;
 use App\Models\BastFileLog;
 use App\Models\DistribusiBarang;
 use App\Models\PerangkatDaerah;
@@ -21,8 +21,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -51,12 +51,12 @@ class BastController extends Controller
 
         $query = Bast::query()
             ->with([
-        'distribusiSerah.bastKembali:id,closed_at',
-        'distribusiKembali',
-        'distribusiTarik',
-        'hilangs:id,bast_id,aktif',
-        'perangkatDaerah' => fn ($q) => $q->withTrashed()->select('id', 'kode_perangkat_daerah'),
-        'pic' => fn ($q) => $q->withTrashed()->select('id', 'telp'),
+                'distribusiSerah.bastKembali:id,closed_at',
+                'distribusiKembali',
+                'distribusiTarik',
+                'hilangs:id,bast_id,aktif',
+                'perangkatDaerah' => fn ($q) => $q->withTrashed()->select('id', 'kode_perangkat_daerah'),
+                'pic' => fn ($q) => $q->withTrashed()->select('id', 'telp'),
             ])
             ->when($tipe, fn ($qb) => $qb->where('tipe', $tipe->value))
             ->when($pd, fn ($qb) => $qb->where('perangkat_daerah_id', $pd))
@@ -126,7 +126,7 @@ class BastController extends Controller
                         'status_label' => $b->status()->label(),
                         'bisa_diubah' => $b->bisaDiubah(),
                         'bisa_dihapus' => $b->bisaDihapus(),
-                                                'bisa_dihapus' => $b->bisaDihapus(),
+                        'bisa_dihapus' => $b->bisaDihapus(),
                         // List menu: print only on a Draft (later it lives in the detail page's Document card).
                         'bisa_cetak' => $b->status() === StatusBast::Draft,
                         // "Lihat Barang": every type while Draft or Terunggah; after Selesai only a penyerahan
@@ -322,7 +322,7 @@ class BastController extends Controller
      *
      * @return array<string, mixed>
      */
-    public function detail(Bast $bast): array
+    private function detail(Bast $bast): array
     {
         $bast->loadMissing('penutup:id,name');
 

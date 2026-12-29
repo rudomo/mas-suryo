@@ -32,12 +32,11 @@ class BastFileService
     public function __construct(
         private readonly SuratKehilanganService $kehilangan,
         private readonly PenarikanService $penarikan,
-    ) {
-    }
+    ) {}
 
     /**
      * Mengunggah berkas. $selesai = true menyelesaikan BAST sekaligus (hanya dari draft/terunggah).
-     * $nomorUrut (hanya surat kehilangan yang belum selesai) mengisi nomor surat dalam transaksi yang
+     * $nomorSurat (hanya surat kehilangan yang belum selesai) mengisi nomor surat dalam transaksi yang
      * sama; surat kehilangan tidak bisa diselesaikan selama belum bernomor.
      * Bila gagal (termasuk diblokir karena ada perangkat bukan Baik), tidak ada yang tersimpan.
      *

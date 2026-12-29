@@ -168,9 +168,6 @@ Route::middleware(['auth', 'verified', 'confine.pic'])->group(function () {
         Route::post('penarikan', [PenarikanController::class, 'store'])
             ->middleware('permission:distribusi.create')
             ->name('penarikan.store');
-        Route::delete('penarikan/item/{stay}', [PenarikanController::class, 'hapusItem'])
-            ->middleware('permission:distribusi.delete')
-            ->name('penarikan.item.destroy');
         Route::get('bast', [BastController::class, 'index'])
             ->middleware('permission:bast.view')
             ->name('bast.index');

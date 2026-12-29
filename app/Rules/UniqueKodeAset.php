@@ -15,8 +15,7 @@ class UniqueKodeAset implements ValidationRule
     public function __construct(
         private readonly string $ownTable,
         private readonly ?int $ignoreId = null,
-    ) {
-    }
+    ) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {

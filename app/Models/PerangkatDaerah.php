@@ -12,13 +12,13 @@ class PerangkatDaerah extends Model
     use SoftDeletes;
 
     protected $fillable = [
-    'nama',
-    'alamat',
-    'kode_perangkat_daerah',
-    'kode_surat',
-    'website',
-    'email',
-    'telepon',
+        'nama',
+        'alamat',
+        'kode_perangkat_daerah',
+        'kode_surat',
+        'website',
+        'email',
+        'telepon',
     ];
 
     public function pics(): HasMany

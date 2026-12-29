@@ -33,6 +33,7 @@ class PerangkatDaerahRequest extends FormRequest
 
         $this->merge($trimmed);
     }
+
     /**
      * Unique rules look at every row, including soft-deleted ones.
      *

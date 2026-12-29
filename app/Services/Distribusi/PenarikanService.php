@@ -25,8 +25,7 @@ class PenarikanService
     public function __construct(
         private readonly NomorBastGenerator $nomorBast,
         private readonly PenyerahanService $penyerahan,
-    ) {
-    }
+    ) {}
 
     /**
      * Memasukkan satu perangkat terpasang ke BAST penarikan: BAST draft yang dipilih
@@ -39,7 +38,7 @@ class PenarikanService
      * tanggalnya tidak boleh sebelum tanggal serah perangkat.
      *
      * Kunci $data: stay_id, bast_id (opsional).
-         * Hasil: BAST-nya (wasRecentlyCreated = true bila baru dibuat).
+     * Hasil: BAST-nya (wasRecentlyCreated = true bila baru dibuat).
      *
      * $bolehTerunggah = true (dipakai BastPerangkatService dari halaman detail BAST) mengizinkan BAST
      * yang sudah ada berstatus Terunggah juga; berkasnya dihapus oleh pemanggil, bukan di sini.

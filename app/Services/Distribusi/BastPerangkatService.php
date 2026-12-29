@@ -23,8 +23,7 @@ class BastPerangkatService
         private readonly PenarikanService $penarikan,
         private readonly BastDraftService $draft,
         private readonly BastFileService $berkas,
-    ) {
-    }
+    ) {}
 
     /**
      * Menambahkan satu perangkat ke BAST ini. Satu transaksi.

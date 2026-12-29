@@ -176,7 +176,7 @@ class PerangkatHilangController extends Controller
             'kondisi_ditemukan' => $h->kondisiDitemukan?->kondisi,
             'catatan_ditemukan' => $h->catatan_ditemukan,
             'ditemukan_oleh' => $h->penemu?->name,
-                        'dicatat_oleh' => $h->pencatat?->name,
+            'dicatat_oleh' => $h->pencatat?->name,
             'kondisi_sebelum_id' => $h->kondisi_sebelum_id,
             'bisa_ditemukan' => $bisaTandai && ! $ditemukan,
         ];

@@ -37,15 +37,13 @@ class SuratKehilanganService
         'catatan' => null,
     ];
 
-    public function __construct(private readonly NomorSuratKehilangan $nomorSurat)
-    {
-    }
+    public function __construct(private readonly NomorSuratKehilangan $nomorSurat) {}
 
     /**
      * Mengubah surat draft/terunggah. Tidak ada Pihak Kesatu. Stay perangkat tidak disentuh (tanggal
      * kembali baru terisi saat surat selesai).
      *
-     * Kunci $data: tempat, catatan, tanggal (tanggal surat), pic_id, nomor_urut (kosong = kembali
+     * Kunci $data: tempat, catatan, tanggal (tanggal surat), pic_id, nomor_surat (kosong = kembali
      * "belum bernomor") dan tanggal_hilang (satu nilai untuk semua perangkat). Hanya kunci yang
      * dikirim yang diubah. Lokasi dan kronologi adalah data tiap perangkat (diisi saat dilaporkan)
      * dan tidak diubah lewat surat.
@@ -296,6 +294,7 @@ class SuratKehilanganService
 
         $bast->fill(['nomor_sementara' => false, 'nomor_bast' => $nomor]);
     }
+
     /**
      * Menyelesaikan surat kehilangan: wajib sudah bernomor; stay tiap perangkat ditutup
      * (bast_kembali_id, tanggal_kembali = tanggal kehilangan, kondisi_kembali = Hilang) dan barangnya

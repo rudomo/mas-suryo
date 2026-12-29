@@ -21,9 +21,7 @@ class SuratKehilanganDokumen
     /** Jumlah spasi pengganti urutan pada nomor surat yang belum diketik. */
     private const SPASI_URUTAN_KOSONG = 6;
 
-    public function __construct(private readonly NomorSuratKehilangan $nomorSurat)
-    {
-    }
+    public function __construct(private readonly NomorSuratKehilangan $nomorSurat) {}
 
     /**
      * @return array{path: string, nama: string} path berkas sementara (hapus setelah dikirim) dan nama unduhan
@@ -154,7 +152,7 @@ class SuratKehilanganDokumen
         $pdBagian = filled($pd?->kode_perangkat_daerah) ? $pd->kode_perangkat_daerah : ($pd?->nama ?? 'Perangkat Daerah');
         $nama = 'Surat Kehilangan - '.$pdBagian.' - '.Carbon::parse($hilang->tanggal_hilang)->format('Y-m-d');
         $nama = trim((string) preg_replace('/[\\\\\/:*?"<>|\x00-\x1F]+/u', ' ', $nama));
-        $nama = trim((string) preg_replace('/\s+/u', ' ', $nama), " .");
+        $nama = trim((string) preg_replace('/\s+/u', ' ', $nama), ' .');
 
         return $nama.'.docx';
     }

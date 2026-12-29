@@ -3,11 +3,11 @@
 namespace App\Http\Requests\Gudang;
 
 use App\Enums\TipeKategori;
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
-use App\Rules\UniqueKodeAset;
 use App\Models\Kondisi;
 use App\Rules\KodeAsetFormat;
+use App\Rules\UniqueKodeAset;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class PerangkatRequest extends FormRequest
 {
@@ -52,11 +52,11 @@ class PerangkatRequest extends FormRequest
                 'max:100',
                 Rule::unique('barangs', 'serial')->ignore($this->route('barang')),
             ],
-                'kode' => [
+            'kode' => [
                 'required',
                 'string',
                 'max:50',
-                new KodeAsetFormat(),
+                new KodeAsetFormat,
                 new UniqueKodeAset('barangs', $this->route('barang')?->getKey()),
             ],
             // Only a new device picks its kondisi here; later changes go through the Ubah Kondisi action.

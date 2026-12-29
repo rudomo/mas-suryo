@@ -3,7 +3,8 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-return new class () extends Migration {
+return new class extends Migration
+{
     /**
      * "aktif = 1" is unknown (not false) when aktif is NULL, and a CHECK only fails on false, so a stay
      * with aktif = NULL and no return data used to pass. COALESCE(aktif, 0) = 1 closes that gap.

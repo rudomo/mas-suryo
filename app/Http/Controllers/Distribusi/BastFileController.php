@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Distribusi;
 
-// use App\Enums\StatusBast;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Distribusi\BastFileRequest;
 use App\Models\Bast;

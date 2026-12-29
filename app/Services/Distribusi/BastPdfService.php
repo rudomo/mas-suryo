@@ -32,7 +32,7 @@ class BastPdfService
         $pd = PerangkatDaerah::withTrashed()->find($bast->perangkat_daerah_id);
         $namaPd = $this->teks($bast->perangkat_daerah_nama ?: $pd?->nama);
         $tanggal = Carbon::parse($bast->tanggal)->locale('id')->translatedFormat('j F Y');
-        $teks = (array) config('bast.teks.' . ($penarikan ? 'penarikan' : 'penyerahan'));
+        $teks = (array) config('bast.teks.'.($penarikan ? 'penarikan' : 'penyerahan'));
 
         return [
             'judul' => $penarikan
@@ -101,6 +101,7 @@ class BastPdfService
             'email' => $this->teks($pd->email, null),
         ];
     }
+
     /**
      * @param  array{nama: string, alamat: ?string, telepon: ?string, website: ?string, email: ?string}  $p
      * @return array{nama: string, alamat: ?string, telepon: ?string, website: ?string, email: ?string, logo: ?string}

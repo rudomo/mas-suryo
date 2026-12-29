@@ -2,7 +2,6 @@
 
 namespace App\Services\Distribusi;
 
-// use App\Enums\StatusBast;
 use App\Models\Barang;
 use App\Models\BarangHilang;
 use App\Models\Bast;
@@ -16,9 +15,7 @@ use Illuminate\Support\Str;
 
 class DistribusiBarangService
 {
-    public function __construct(private readonly BastFileService $berkas)
-    {
-    }
+    public function __construct(private readonly BastFileService $berkas) {}
 
     /**
      * Mengubah perangkat terpasang: lokasi instalasi, koordinat, dan catatan. Kondisi tidak

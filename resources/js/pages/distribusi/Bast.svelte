@@ -55,7 +55,6 @@
     import BastHapusDialog from "@/components/BastHapusDialog.svelte";
     import Package from "@lucide/svelte/icons/package";
     import { index as terpasangIndex } from "@/routes/distribusi/terpasang";
-    import { index as hilangLogIndex } from "@/routes/log/perangkat_hilang";
     import { can } from "@/lib/can";
     import { isValidSerial } from "@/lib/kodeScan";
     import FileText from "@lucide/svelte/icons/file-down";

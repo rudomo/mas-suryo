@@ -2,7 +2,6 @@
 
 namespace App\Services\Distribusi;
 
-// use App\Enums\StatusBast;
 use App\Enums\TipeBast;
 use App\Models\Barang;
 use App\Models\Bast;
@@ -26,8 +25,7 @@ class BastDraftService
     public function __construct(
         private readonly BastFileService $berkas,
         private readonly SuratKehilanganService $kehilangan,
-    ) {
-    }
+    ) {}
 
     /**
      * Mengubah BAST draft atau terunggah (penyerahan maupun penarikan). Hanya kunci yang dikirim
@@ -134,6 +132,7 @@ class BastDraftService
             if (isset($nilai['tanggal']) && $bast->tipe === TipeBast::Penyerahan) {
                 $bast->distribusiSerah()->update(['tanggal_serah' => $nilai['tanggal']]);
             }
+
             return $bast;
         });
     }

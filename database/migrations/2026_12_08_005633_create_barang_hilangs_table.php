@@ -5,7 +5,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class () extends Migration {
+return new class extends Migration
+{
     /**
      * Satu baris = satu perangkat dalam satu kejadian kehilangan.
      * Hilang di PD    : bast_id (surat kehilangan), distribusi_barang_id (stay yang ditutup) dan perangkat_daerah_id terisi.

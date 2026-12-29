@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
+use App\Enums\TipeBast;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Enums\TipeBast;
 
 /**
  * Satu barang berada di satu Perangkat Daerah, dari penyerahan sampai penarikan.
@@ -75,11 +75,13 @@ class DistribusiBarang extends Model
     {
         return $this->aktif === 1;
     }
+
     /** BAST penarikan (draft/terunggah) yang memuat stay ini selagi stay-nya masih terbuka. */
     public function bastTarik(): BelongsTo
     {
         return $this->belongsTo(Bast::class, 'bast_tarik_id');
     }
+
     /**
      * BAST penarikan stay ini: yang sudah selesai (bast_kembali_id) atau yang masih draft/terunggah
      * (bast_tarik_id). Memakai relasi bastKembali dan bastTarik yang sudah dimuat.

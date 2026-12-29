@@ -3,10 +3,10 @@
 namespace App\Http\Requests\Gudang;
 
 use App\Enums\TipeKategori;
+use App\Rules\KodeAsetFormat;
 use App\Rules\UniqueKodeAset;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use App\Rules\KodeAsetFormat;
 
 class HabisPakaiRequest extends FormRequest
 {
@@ -43,7 +43,7 @@ class HabisPakaiRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:50',
-                new KodeAsetFormat(),
+                new KodeAsetFormat,
                 new UniqueKodeAset('barang_habis_pakais', $this->route('barangHabisPakai')?->getKey()),
             ],
             'kategori_barang_id' => [

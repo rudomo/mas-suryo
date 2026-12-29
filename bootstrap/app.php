@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ConfinePicUsers;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
@@ -10,7 +11,6 @@ use Illuminate\Http\Request;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
-use App\Http\Middleware\ConfinePicUsers;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(

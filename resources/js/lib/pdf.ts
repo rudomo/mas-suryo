@@ -1,4 +1,4 @@
-type PdfJs = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
+type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
 
 let muat: Promise<PdfJs> | null = null;
 
@@ -9,8 +9,8 @@ let muat: Promise<PdfJs> | null = null;
 export function loadPdfjs(): Promise<PdfJs> {
     muat ??= (async () => {
         const [pdfjs, worker] = await Promise.all([
-            import("pdfjs-dist/legacy/build/pdf.mjs"),
-            import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
+            import('pdfjs-dist/legacy/build/pdf.mjs'),
+            import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
         ]);
 
         pdfjs.GlobalWorkerOptions.workerSrc = worker.default;

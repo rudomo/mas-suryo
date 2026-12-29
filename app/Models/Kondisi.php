@@ -8,15 +8,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Kondisi extends Model
 {
     public const BAIK = 'Baik';
+
     public const RUSAK = 'Rusak';
+
     public const RUSAK_TOTAL = 'Rusak Total';
+
     public const HILANG = 'Hilang';
 
     public const SISTEM = [
-       self::BAIK,
-       self::RUSAK,
-       self::RUSAK_TOTAL,
-       self::HILANG,
+        self::BAIK,
+        self::RUSAK,
+        self::RUSAK_TOTAL,
+        self::HILANG,
     ];
 
     protected $fillable = ['kondisi'];

@@ -1,4 +1,4 @@
-import wasmUrl from "zxing-wasm/reader/zxing_reader.wasm?url";
+import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 
 let prepared = false;
 
@@ -28,12 +28,14 @@ export function findByScan<T>(
 ): T[] {
     const needle = scanned.trim().toLowerCase();
 
-    if (needle === "") {
+    if (needle === '') {
         return [];
     }
 
     return items.filter((item) =>
-        fields(item).some((field) => (field ?? "").trim().toLowerCase() === needle),
+        fields(item).some(
+            (field) => (field ?? '').trim().toLowerCase() === needle,
+        ),
     );
 }
 
@@ -43,17 +45,17 @@ export function findByScan<T>(
  */
 export async function createQrDetector() {
     const { BarcodeDetector, prepareZXingModule } =
-        await import("barcode-detector/ponyfill");
+        await import('barcode-detector/ponyfill');
 
     if (!prepared) {
         prepareZXingModule({
             overrides: {
                 locateFile: (path: string, prefix: string) =>
-                    path.endsWith(".wasm") ? wasmUrl : prefix + path,
+                    path.endsWith('.wasm') ? wasmUrl : prefix + path,
             },
         });
         prepared = true;
     }
 
-    return new BarcodeDetector({ formats: ["qr_code"] });
+    return new BarcodeDetector({ formats: ['qr_code'] });
 }

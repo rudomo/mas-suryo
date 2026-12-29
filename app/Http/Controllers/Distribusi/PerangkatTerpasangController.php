@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Distribusi;
 
-// use App\Enums\StatusBast;
 use App\Enums\TipeBast;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Distribusi\PasangRequest;
@@ -22,12 +21,12 @@ use App\Services\Distribusi\DistribusiBarangService;
 use App\Services\Distribusi\DistribusiException;
 use App\Services\Distribusi\PasangOptions;
 use App\Services\Distribusi\PenyerahanService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use Illuminate\Http\JsonResponse;
 
 class PerangkatTerpasangController extends Controller
 {
@@ -52,7 +51,7 @@ class PerangkatTerpasangController extends Controller
         $suratId = $request->integer('surat') ?: null;
         // Narrows the list to the devices of one kehilangan letter ("Lihat Barang" in the BAST list).
         $surat = $suratId
-            ? Bast::query()->where('tipe', \App\Enums\TipeBast::Kehilangan->value)->find($suratId)
+            ? Bast::query()->where('tipe', TipeBast::Kehilangan->value)->find($suratId)
             : null;
         // Narrows the list to one installed device (the shortcut on the BAST detail page).
         $stayDipilih = ($stayId = $request->integer('stay'))

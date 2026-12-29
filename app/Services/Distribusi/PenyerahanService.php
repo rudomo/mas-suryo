@@ -17,9 +17,7 @@ use Illuminate\Support\Str;
 
 class PenyerahanService
 {
-    public function __construct(private readonly NomorBastGenerator $nomorBast)
-    {
-    }
+    public function __construct(private readonly NomorBastGenerator $nomorBast) {}
 
     /**
      * Memasang satu perangkat ke perangkat daerah: masuk ke BAST penyerahan draft yang dipilih
@@ -32,7 +30,7 @@ class PenyerahanService
      *
      * Kunci $data: barang_id, perangkat_daerah_id, bast_id (opsional), lokasi_penempatan, long_lat.
      * Format input divalidasi di Form Request; di sini hanya aturan keadaan data.
-          * Hasil: BAST-nya (wasRecentlyCreated = true bila baru dibuat).
+     * Hasil: BAST-nya (wasRecentlyCreated = true bila baru dibuat).
      *
      * $bolehTerunggah = true (dipakai BastPerangkatService dari halaman detail BAST) mengizinkan BAST
      * yang sudah ada berstatus Terunggah juga; berkasnya dihapus oleh pemanggil, bukan di sini.

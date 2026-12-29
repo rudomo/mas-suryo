@@ -32,9 +32,10 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory;
-    use Notifiable;
 
     use HasRoles;
+    use Notifiable;
+
     /**
      * Get the attributes that should be cast.
      *
@@ -47,7 +48,6 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
-
 
     public function basts(): HasMany
     {
@@ -68,6 +68,7 @@ class User extends Authenticatable
     {
         return $this->hasMany(Pic::class);
     }
+
     /** Match an account to Keycloak claims: keycloak_id, then a verified email, then the NIP. */
     public static function matchKeycloak(array $claims): ?self
     {

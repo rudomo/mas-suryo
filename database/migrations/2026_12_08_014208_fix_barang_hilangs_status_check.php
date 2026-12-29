@@ -3,7 +3,8 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-return new class () extends Migration {
+return new class extends Migration
+{
     /**
      * The first version of barang_hilangs_status_check let a row with aktif = NULL and no found data
      * through: "aktif = 1" is unknown (not false) when aktif is NULL, and a CHECK only fails on false.

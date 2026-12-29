@@ -29,8 +29,10 @@ class KodeFormat extends Model
 {
     /** Panjang maksimum kode (sama dengan kolom barangs.kode). */
     public const MAX_PANJANG = 50;
+
     /** Nama baris format nomor BAST (aktif = NULL; dicari lewat nama, bukan id). */
     public const NAMA_BAST = 'Kode Format Bast';
+
     /**
      * Nama baris format nomor surat kehilangan (aktif = NULL). Tidak ada penghitung: nomor urut
      * diketik orang pada surat. Token {s} = kode_surat Perangkat Daerah; hanya sah di format ini.
@@ -112,7 +114,7 @@ class KodeFormat extends Model
         string $pemisah = '.',
         ?string $kodeSurat = null,
     ): string {
-        $tanggal ??= new \DateTimeImmutable();
+        $tanggal ??= new \DateTimeImmutable;
 
         preg_match_all('/\{([^{}]+)\}/', $pola, $cocok);
 

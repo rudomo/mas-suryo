@@ -5,7 +5,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class () extends Migration {
+return new class extends Migration
+{
     /**
      * bast_tarik_id: stay yang masih terbuka (aktif = 1) dan sudah dimasukkan ke BAST penarikan
      * yang belum selesai (draft/terunggah). Saat BAST penarikan selesai, kolom ini dikosongkan
